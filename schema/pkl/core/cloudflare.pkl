@@ -1,96 +1,91 @@
 /*
- * Example Formae Plugin Schema
+ * Cloudflare resource schemas for formae.
  *
- * This file defines the resource types your plugin supports.
- * Each resource class extends formae.Resource and includes
- * a ResourceHint annotation with metadata.
- *
- * See the AWS plugin for comprehensive examples:
- * https://github.com/platform-engineering-labs/formae/tree/main/plugins/aws/schema/pkl
+ * Authentication: the API token is read from the CLOUDFLARE_API_TOKEN
+ * environment variable by the plugin; it is never part of a forma.
  */
 module cloudflare
 
 import "@formae/formae.pkl"
 
-// =============================================================================
-// Tag - Plain class example
-// =============================================================================
-// Use a plain class (not SubResource) when:
-// - The structure is simple and universal (like key-value pairs)
-// - You manually define output with hidden/fixed pattern
-// - No FieldHints needed
-//
-// Use SubResource when:
-// - The nested object has multiple configurable fields
-// - Fields need FieldHint annotations (createOnly, entitySet, etc.)
-// - You want automatic output transformation via props()/render()
+/// Target configuration for Cloudflare.
+open class Config {
+    /// Cloudflare account id. Needed for KV namespaces; also scopes zone discovery.
+    accountId: String?
 
-/// Tag for resource identification and organization.
-open class Tag {
-    hidden key: String
-    hidden value: String
+    /// Restrict DNS record discovery to a single zone.
+    zoneId: String?
 
-    fixed Key: String = key
-    fixed Value: String = value
+    /// Override the API base URL (testing only).
+    baseUrl: String?
+
+    fixed Type: String = "CLOUDFLARE"
 }
 
 // =============================================================================
-// Endpoint - SubResource example
-// =============================================================================
-// SubResource provides props() and render() methods for automatic output
-// transformation, and integrates with the schema system for field hints.
-
-/// Network endpoint configuration.
-@formae.SubResourceHint {}
-class Endpoint extends formae.SubResource {
-    /// The endpoint URL
-    @formae.FieldHint {}
-    url: String
-
-    /// The port number
-    @formae.FieldHint {}
-    port: Int = 443
-
-    /// The protocol (http or https)
-    @formae.FieldHint {}
-    protocol: String = "https"
-}
-
-// =============================================================================
-// ExampleResource - Main resource definition
+// CLOUDFLARE::DNS::Record
 // =============================================================================
 
-/// ExampleResource demonstrates the structure of a Formae resource.
-/// TODO: Replace with your actual resource definitions.
+/// A DNS record in a Cloudflare zone. Native id: {zoneId}/{recordId}.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::Service::Resource"
-    identifier = "$.Id"
+    type = "CLOUDFLARE::DNS::Record"
+    identifier = "$.name"
+    discoverable = true
 }
-class ExampleResource extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::Service::Resource"
+class DNSRecord extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::DNS::Record"
 
-    /// The display name of the resource
+    /// The zone the record belongs to. Moving a record to another zone replaces it.
+    @formae.FieldHint { createOnly = true }
+    zoneId: String
+
+    /// Record name (fully qualified, or relative to the zone).
     @formae.FieldHint {}
     name: String
 
-    /// Optional description
+    /// Record type: A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, ...
     @formae.FieldHint {}
-    description: String?
+    recordType: String
 
-    /// Region cannot be changed after creation (triggers replacement)
+    /// Record content (IP address, target hostname, text, ...).
+    @formae.FieldHint {}
+    content: String
+
+    /// TTL in seconds. 1 means automatic.
+    @formae.FieldHint {}
+    ttl: Int = 1
+
+    /// Whether traffic is proxied through Cloudflare (A, AAAA, CNAME only).
+    @formae.FieldHint {}
+    proxied: Boolean?
+
+    /// Priority (MX, SRV, URI).
+    @formae.FieldHint {}
+    priority: Int?
+
+    /// Free-form comment.
+    @formae.FieldHint {}
+    comment: String?
+}
+
+// =============================================================================
+// CLOUDFLARE::KV::Namespace
+// =============================================================================
+
+/// A Workers KV namespace. Native id: {accountId}/{namespaceId}.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::KV::Namespace"
+    identifier = "$.title"
+    discoverable = true
+}
+class KVNamespace extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::KV::Namespace"
+
+    /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
-    region: String?
+    accountId: String?
 
-    /// Network endpoint configuration (SubResource example)
+    /// Namespace title.
     @formae.FieldHint {}
-    endpoint: Endpoint?
-
-    /// Resource tags for identification and organization.
-    /// Uses EntitySet semantics: items are matched by Key for updates.
-    /// See: https://docs.formae.io/plugin-sdk/collection-semantics
-    @formae.FieldHint {
-        updateMethod = "EntitySet"
-        indexField = "Key"
-    }
-    tags: Listing<Tag>?
+    title: String
 }

@@ -33,3 +33,4 @@ schema/pkl/VERSION
 # Claude Code
 CLAUDE.md
 .claude/
+/formae-plugin-cloudflare

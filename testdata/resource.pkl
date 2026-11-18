@@ -1,8 +1,8 @@
 /*
  * Conformance Test: Create Resource
  *
- * This file defines the initial resource state for conformance testing.
- * The conformance test harness will apply this file first.
+ * Requires CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ZONE_ID
+ * for a THROWAWAY account/zone. FORMAE_TEST_RUN_ID is set by the harness.
  */
 amends "@formae/forma.pkl"
 import "@formae/formae.pkl"
@@ -10,9 +10,9 @@ import "@formae/formae.pkl"
 import "@cloudflare/core/cloudflare.pkl"
 
 local stackName = "plugin-sdk-test-stack"
-// Read the test run ID from environment variable set by the test harness
-// This ensures consistent naming within a test run but unique names between runs
 local testRunID = read("env:FORMAE_TEST_RUN_ID")
+local accountId = read("env:CLOUDFLARE_ACCOUNT_ID")
+local zoneId = read("env:CLOUDFLARE_ZONE_ID")
 
 forma {
   new formae.Stack {
@@ -21,29 +21,18 @@ forma {
   }
 
   new formae.Target {
-    label = "example-target"
+    label = "cloudflare-test"
     namespace = "CLOUDFLARE"
-    // TODO: Add your provider-specific configuration
-    config = new Mapping {
-      ["region"] = "us-east-1"
-    }
+    config = new cloudflare.Config { accountId = accountId; zoneId = zoneId }
   }
 
-  new cloudflare.ExampleResource {
-    label = "plugin-sdk-test-resource"
-    name = "formae-plugin-sdk-test-\(testRunID)"
-    description = "Test resource for plugin SDK conformance tests"
-    region = "us-east-1"
-
-    endpoint = new cloudflare.Endpoint {
-      url = "https://api.cloudflare.com"
-      port = 8080
-      protocol = "https"
-    }
-
-    tags = new Listing {
-      new cloudflare.Tag { key = "Environment"; value = "test" }
-      new cloudflare.Tag { key = "ManagedBy"; value = "formae" }
-    }
+  new cloudflare.DNSRecord {
+    label = "plugin-sdk-test-record"
+    zoneId = zoneId
+    name = "formae-test-\(testRunID).example.invalid"
+    recordType = "TXT"
+    content = "\"formae conformance\""
+    ttl = 300
+    comment = "formae conformance test"
   }
 }

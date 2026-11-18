@@ -1,0 +1,207 @@
+// © 2026 Elvis Kahoro
+//
+// SPDX-License-Identifier: Apache-2.0
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/platform-engineering-labs/formae/pkg/plugin/resource"
+)
+
+// fakeAPI is an in-memory Cloudflare API for DNS records and KV namespaces.
+func fakeAPI(t *testing.T) *httptest.Server {
+	t.Helper()
+	records := map[string]map[string]any{}
+	namespaces := map[string]string{}
+	write := func(w http.ResponseWriter, code int, result any, pages int) {
+		w.WriteHeader(code)
+		json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+			"result_info": map[string]int{"total_pages": pages}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+		_ = pages
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/zones", func(w http.ResponseWriter, r *http.Request) {
+		write(w, 200, []map[string]string{{"id": "z1"}}, 1)
+	})
+	mux.HandleFunc("/zones/z1/dns_records", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok" {
+			write(w, 401, nil, 1)
+			return
+		}
+		if r.Method == http.MethodPost {
+			var b map[string]any
+			json.NewDecoder(r.Body).Decode(&b)
+			id := fmt.Sprintf("r%d", len(records)+1)
+			b["id"] = id
+			records[id] = b
+			write(w, 200, b, 1)
+			return
+		}
+		list := []map[string]any{}
+		for _, r := range records {
+			list = append(list, r)
+		}
+		write(w, 200, list, 1)
+	})
+	mux.HandleFunc("/zones/z1/dns_records/", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Path[len("/zones/z1/dns_records/"):]
+		rec, ok := records[id]
+		if !ok {
+			write(w, 404, nil, 1)
+			return
+		}
+		switch r.Method {
+		case http.MethodPut:
+			var b map[string]any
+			json.NewDecoder(r.Body).Decode(&b)
+			b["id"] = id
+			records[id] = b
+			write(w, 200, b, 1)
+		case http.MethodDelete:
+			delete(records, id)
+			write(w, 200, map[string]string{"id": id}, 1)
+		default:
+			write(w, 200, rec, 1)
+		}
+	})
+	mux.HandleFunc("/accounts/a1/storage/kv/namespaces", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var b map[string]string
+			json.NewDecoder(r.Body).Decode(&b)
+			namespaces["n1"] = b["title"]
+			write(w, 200, map[string]string{"id": "n1", "title": b["title"]}, 1)
+			return
+		}
+		list := []map[string]string{}
+		for id, title := range namespaces {
+			list = append(list, map[string]string{"id": id, "title": title})
+		}
+		write(w, 200, list, 1)
+	})
+	mux.HandleFunc("/accounts/a1/storage/kv/namespaces/n1", func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case http.MethodPut:
+			var b map[string]string
+			json.NewDecoder(r.Body).Decode(&b)
+			namespaces["n1"] = b["title"]
+			write(w, 200, nil, 1)
+		case http.MethodDelete:
+			delete(namespaces, "n1")
+			write(w, 200, nil, 1)
+		default:
+			write(w, 200, map[string]string{"id": "n1", "title": namespaces["n1"]}, 1)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func target(srv *httptest.Server) json.RawMessage {
+	b, _ := json.Marshal(targetConfig{AccountID: "a1", BaseURL: srv.URL})
+	return b
+}
+
+func TestDNSRecordLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	srv := fakeAPI(t)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, err := p.Create(ctx, &resource.CreateRequest{ResourceType: typeDNSRecord, TargetConfig: target(srv),
+		Properties: json.RawMessage(`{"zoneId":"z1","name":"a.example.com","recordType":"A","content":"192.0.2.1","proxied":true}`)})
+	if err != nil || cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+		t.Fatalf("create: %v %+v", err, cr.ProgressResult)
+	}
+	id := cr.ProgressResult.NativeID
+	if id != "z1/r1" {
+		t.Fatalf("native id = %q", id)
+	}
+
+	rd, _ := p.Read(ctx, &resource.ReadRequest{ResourceType: typeDNSRecord, NativeID: id, TargetConfig: target(srv)})
+	var props dnsProps
+	if err := json.Unmarshal([]byte(rd.Properties), &props); err != nil || props.Content != "192.0.2.1" || props.ZoneID != "z1" || props.TTL != 1 {
+		t.Fatalf("read: %v %+v (%s)", err, props, rd.Properties)
+	}
+
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeDNSRecord, NativeID: id, TargetConfig: target(srv),
+		DesiredProperties: json.RawMessage(`{"zoneId":"z1","name":"a.example.com","recordType":"A","content":"192.0.2.2","ttl":300}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+		t.Fatalf("update: %+v", up.ProgressResult)
+	}
+
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeDNSRecord, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 1 || ls.NativeIDs[0] != id {
+		t.Fatalf("list: %v %+v", err, ls)
+	}
+
+	for i := 0; i < 2; i++ { // second delete must be idempotent
+		dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeDNSRecord, NativeID: id, TargetConfig: target(srv)})
+		if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+			t.Fatalf("delete #%d: %+v", i, dl.ProgressResult)
+		}
+	}
+	rd, _ = p.Read(ctx, &resource.ReadRequest{ResourceType: typeDNSRecord, NativeID: id, TargetConfig: target(srv)})
+	if rd.ErrorCode != resource.OperationErrorCodeNotFound {
+		t.Fatalf("read after delete: %+v", rd)
+	}
+}
+
+func TestKVNamespaceLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	srv := fakeAPI(t)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeKVNS, TargetConfig: target(srv), Properties: json.RawMessage(`{"title":"cache"}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/n1" {
+		t.Fatalf("create: %+v", cr.ProgressResult)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeKVNS, NativeID: "a1/n1", TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"title":"cache2"}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+		t.Fatalf("update: %+v", up.ProgressResult)
+	}
+	rd, _ := p.Read(ctx, &resource.ReadRequest{ResourceType: typeKVNS, NativeID: "a1/n1", TargetConfig: target(srv)})
+	if rd.Properties != `{"accountId":"a1","title":"cache2"}` {
+		t.Fatalf("read: %s", rd.Properties)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeKVNS, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 1 {
+		t.Fatalf("list: %v %+v", err, ls)
+	}
+}
+
+func TestMissingToken(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "")
+	p := &Plugin{}
+	cr, _ := p.Create(context.Background(), &resource.CreateRequest{ResourceType: typeKVNS, Properties: json.RawMessage(`{"title":"x"}`)})
+	if cr.ProgressResult.ErrorCode != resource.OperationErrorCodeInvalidCredentials {
+		t.Fatalf("got %+v", cr.ProgressResult)
+	}
+}
+
+func TestBadCredentialsMapped(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "wrong")
+	srv := fakeAPI(t)
+	p := &Plugin{}
+	cr, _ := p.Create(context.Background(), &resource.CreateRequest{ResourceType: typeDNSRecord, TargetConfig: target(srv),
+		Properties: json.RawMessage(`{"zoneId":"z1","name":"a","recordType":"A","content":"1.1.1.1"}`)})
+	if cr.ProgressResult.ErrorCode != resource.OperationErrorCodeInvalidCredentials {
+		t.Fatalf("got %+v", cr.ProgressResult)
+	}
+}
+
+func TestUnknownTypeListIsEmpty(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	ls, err := (&Plugin{}).List(context.Background(), &resource.ListRequest{ResourceType: "AWS::S3::Bucket"})
+	if err != nil || len(ls.NativeIDs) != 0 {
+		t.Fatalf("got %v %+v", err, ls)
+	}
+}
