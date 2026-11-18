@@ -28,7 +28,7 @@ Namespace: `CLOUDFLARE` (resource types look like `CLOUDFLARE::<Module>::<Resour
 - Use the official `cloudflare-go` SDK for API calls. Handle pagination and rate limits.
 
 ## Backlog (see BACKLOG.md for details)
-Start with `HANDOVER.md` (full context and ordered tasks). Work through the backlog in order; each item is a self-contained unit of work.
+Start with GitHub issue #7 (full context and ordered tasks). Work through the backlog in order; each item is a self-contained unit of work.
 
 ## Gotchas
 - The Pkl `formae.Resource` base class already defines `type`, so the DNS record type property is `recordType` (the plugin maps it to Cloudflare's `type`).
