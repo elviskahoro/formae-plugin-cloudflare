@@ -35,3 +35,7 @@ Start with GitHub issue #7 (full context and ordered tasks). Work through the ba
 - Go modules: the `replace`d `github.com/JeroenSoeters/ergo` tag fetched directly from GitHub failed its go.sum check here. Fetching via the public proxy worked with hashes verified: `export GOPROXY=https://proxy.golang.org`. Do not edit go.sum or disable checksum verification to get around it.
 - Status is trivial because every implemented Cloudflare call is synchronous.
 - Conformance tests have NOT been run against real Cloudflare yet (no credentials were available).
+
+## Issue claims
+Before starting work on an issue, follow
+https://github.com/elviskahoro/oss-hq/blob/main/AGENT-LABELS.md
