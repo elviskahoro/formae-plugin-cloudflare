@@ -9,6 +9,8 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 - `CLOUDFLARE::DNS::Record` full CRUD + discovery (`resources.go`).
 - `CLOUDFLARE::KV::Namespace` full CRUD + discovery.
 - Pkl schema, examples, conformance fixtures; unit tests against a fake API (`cloudflare_test.go`).
+- 429/5xx retry with backoff and `Retry-After` in `client.do`, with unit tests.
+- README rewritten; CI Go version aligned with `go.mod` (1.26).
 - `make build`, `make verify-schema`, `go test ./...` all pass.
 
 ## Todo
@@ -19,7 +21,5 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 5. **D1** databases; **KV keys** (optional).
 6. **Rulesets/WAF/Page Rules**.
 7. **Refactor**: split `resources.go` into one file per resource type once there are more than 3.
-8. **Rate limiting / 429 retry** with backoff in `client.do` (API limit: 1200 req / 5 min).
 9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.
 10. **Hub**: register on the formae Hub (installs a GitHub App) and tag a release.
-11. **Docs**: README with install, auth, supported types, examples.

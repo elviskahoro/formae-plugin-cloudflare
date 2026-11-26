@@ -7,10 +7,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/platform-engineering-labs/formae/pkg/plugin/resource"
 )
@@ -203,5 +205,56 @@ func TestUnknownTypeListIsEmpty(t *testing.T) {
 	ls, err := (&Plugin{}).List(context.Background(), &resource.ListRequest{ResourceType: "AWS::S3::Bucket"})
 	if err != nil || len(ls.NativeIDs) != 0 {
 		t.Fatalf("got %v %+v", err, ls)
+	}
+}
+
+func TestRetryOn429AndRetryAfter(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls < 3 {
+			if calls == 1 {
+				w.Header().Set("Retry-After", "0")
+			}
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{"success":true,"result":{"ok":true}}`))
+	}))
+	defer srv.Close()
+	c := newClient(srv.URL, "tok")
+	c.backoff = time.Millisecond
+	res, _, err := c.do(context.Background(), http.MethodPost, "/x", nil, map[string]string{"a": "b"})
+	if err != nil || string(res) != `{"ok":true}` || calls != 3 {
+		t.Fatalf("res=%s err=%v calls=%d", res, err, calls)
+	}
+}
+
+func TestRetryGivesUp(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	c := newClient(srv.URL, "tok")
+	c.backoff = time.Millisecond
+	_, _, err := c.do(context.Background(), http.MethodGet, "/x", nil, nil)
+	var ae *apiError
+	if !errors.As(err, &ae) || ae.Status != 502 || calls != maxAttempts {
+		t.Fatalf("err=%v calls=%d", err, calls)
+	}
+}
+
+func TestNoRetryOn4xx(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	c := newClient(srv.URL, "tok")
+	if _, _, err := c.do(context.Background(), http.MethodGet, "/x", nil, nil); err == nil || calls != 1 {
+		t.Fatalf("err=%v calls=%d", err, calls)
 	}
 }
