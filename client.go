@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +40,7 @@ type client struct {
 	baseURL string
 	token   string
 	http    *http.Client
+	backoff time.Duration // base delay for exponential backoff
 }
 
 func newClient(baseURL, token string) *client {
@@ -49,6 +51,7 @@ func newClient(baseURL, token string) *client {
 		baseURL: strings.TrimRight(baseURL, "/"),
 		token:   token,
 		http:    &http.Client{Timeout: 30 * time.Second},
+		backoff: time.Second,
 	}
 }
 
@@ -65,41 +68,88 @@ type envelope struct {
 	} `json:"result_info"`
 }
 
+const maxAttempts = 5
+
+// retryDelay returns how long to wait before retrying attempt (0-based), honouring Retry-After.
+func (c *client) retryDelay(attempt int, h http.Header) time.Duration {
+	if ra := h.Get("Retry-After"); ra != "" {
+		if secs, err := strconv.Atoi(ra); err == nil && secs >= 0 {
+			return time.Duration(secs) * time.Second
+		}
+		if t, err := http.ParseTime(ra); err == nil {
+			if d := time.Until(t); d > 0 {
+				return d
+			}
+			return 0
+		}
+	}
+	return c.backoff << attempt
+}
+
+func retryable(status int) bool {
+	return status == http.StatusTooManyRequests || status >= 500
+}
+
 // do performs a request and returns the raw "result" plus pagination info.
+// 429 and 5xx responses (and transport errors on idempotent methods) are retried with backoff.
 func (c *client) do(ctx context.Context, method, path string, query url.Values, body any) (json.RawMessage, *envelope, error) {
-	var rdr io.Reader
+	var payload []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return nil, nil, err
 		}
-		rdr = bytes.NewReader(b)
+		payload = b
 	}
 	u := c.baseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rdr)
-	if err != nil {
-		return nil, nil, err
+	for attempt := 0; ; attempt++ {
+		var rdr io.Reader
+		if payload != nil {
+			rdr = bytes.NewReader(payload)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, u, rdr)
+		if err != nil {
+			return nil, nil, err
+		}
+		req.Header.Set("Authorization", "Bearer "+c.token)
+		if payload != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := c.http.Do(req)
+		var delay time.Duration
+		if err != nil {
+			if method != http.MethodGet || attempt+1 >= maxAttempts || ctx.Err() != nil {
+				return nil, nil, err
+			}
+			delay = c.backoff << attempt
+		} else {
+			raw, rerr := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if retryable(resp.StatusCode) && attempt+1 < maxAttempts {
+				delay = c.retryDelay(attempt, resp.Header)
+			} else {
+				if rerr != nil {
+					return nil, nil, rerr
+				}
+				return parseResponse(resp.StatusCode, raw)
+			}
+		}
+		select {
+		case <-time.After(delay):
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
 	}
-	req.Header.Set("Authorization", "Bearer "+c.token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	raw, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, nil, err
-	}
+}
+
+func parseResponse(status int, raw []byte) (json.RawMessage, *envelope, error) {
 	var env envelope
 	jsonErr := json.Unmarshal(raw, &env)
-	if resp.StatusCode >= 300 || (jsonErr == nil && !env.Success) {
-		ae := &apiError{Status: resp.StatusCode}
+	if status >= 300 || (jsonErr == nil && !env.Success) {
+		ae := &apiError{Status: status}
 		for _, e := range env.Errors {
 			ae.Messages = append(ae.Messages, fmt.Sprintf("%d: %s", e.Code, e.Message))
 		}
