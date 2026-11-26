@@ -29,7 +29,7 @@ After creating your plugin with `formae plugin init`, complete these steps:
       differ from the template's defaults
 - [ ] Set up local credentials for testing
 - [ ] Run conformance tests locally: `make conformance-test`
-- [ ] Configure CI credentials in `.github/workflows/ci.yml` (optional)
+- [ ] Configure CI credentials in `.rwx/ci.yml` (optional)
 - [ ] Register the plugin on the formae Hub (the Hub installs its
       GitHub App on your repo, and tag pushes from then on dispatch
       builds via the Hub — no per-repo release workflow needed)

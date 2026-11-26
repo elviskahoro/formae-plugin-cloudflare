@@ -34,3 +34,4 @@ schema/pkl/VERSION
 CLAUDE.md
 .claude/
 /formae-plugin-cloudflare
+.rwx/downloads/

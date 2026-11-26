@@ -22,7 +22,7 @@ func fakeAPI(t *testing.T) *httptest.Server {
 	namespaces := map[string]string{}
 	write := func(w http.ResponseWriter, code int, result any, pages int) {
 		w.WriteHeader(code)
-		json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
 			"result_info": map[string]int{"total_pages": pages}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
 		_ = pages
 	}
@@ -37,7 +37,7 @@ func fakeAPI(t *testing.T) *httptest.Server {
 		}
 		if r.Method == http.MethodPost {
 			var b map[string]any
-			json.NewDecoder(r.Body).Decode(&b)
+			_ = json.NewDecoder(r.Body).Decode(&b)
 			id := fmt.Sprintf("r%d", len(records)+1)
 			b["id"] = id
 			records[id] = b
@@ -60,7 +60,7 @@ func fakeAPI(t *testing.T) *httptest.Server {
 		switch r.Method {
 		case http.MethodPut:
 			var b map[string]any
-			json.NewDecoder(r.Body).Decode(&b)
+			_ = json.NewDecoder(r.Body).Decode(&b)
 			b["id"] = id
 			records[id] = b
 			write(w, 200, b, 1)
@@ -74,7 +74,7 @@ func fakeAPI(t *testing.T) *httptest.Server {
 	mux.HandleFunc("/accounts/a1/storage/kv/namespaces", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			var b map[string]string
-			json.NewDecoder(r.Body).Decode(&b)
+			_ = json.NewDecoder(r.Body).Decode(&b)
 			namespaces["n1"] = b["title"]
 			write(w, 200, map[string]string{"id": "n1", "title": b["title"]}, 1)
 			return
@@ -89,7 +89,7 @@ func fakeAPI(t *testing.T) *httptest.Server {
 		switch r.Method {
 		case http.MethodPut:
 			var b map[string]string
-			json.NewDecoder(r.Body).Decode(&b)
+			_ = json.NewDecoder(r.Body).Decode(&b)
 			namespaces["n1"] = b["title"]
 			write(w, 200, nil, 1)
 		case http.MethodDelete:

@@ -20,6 +20,6 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 6. **Rulesets/WAF/Page Rules**.
 7. **Refactor**: split `resources.go` into one file per resource type once there are more than 3.
 8. **Rate limiting / 429 retry** with backoff in `client.do` (API limit: 1200 req / 5 min).
-9. **CI**: fill in `.github/workflows/ci.yml` credentials and run conformance on PRs.
+9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.
 10. **Hub**: register on the formae Hub (installs a GitHub App) and tag a release.
 11. **Docs**: README with install, auth, supported types, examples.
