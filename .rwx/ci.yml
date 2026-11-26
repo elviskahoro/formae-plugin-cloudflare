@@ -7,6 +7,9 @@ on:
       if: ${{ event.git.branch == 'main' }}
       init:
         commit-sha: ${{ event.git.sha }}
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
 
 base:
   image: ubuntu:24.04
@@ -50,4 +53,6 @@ tasks:
 
   - key: verify-schema
     use: [code, go, pkl]
-    run: make verify-schema
+    run: |
+      make build
+      make verify-schema
