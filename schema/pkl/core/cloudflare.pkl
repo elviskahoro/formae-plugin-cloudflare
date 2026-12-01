@@ -177,3 +177,30 @@ class R2Bucket extends formae.Resource {
     @formae.FieldHint {}
     storageClass: String = "Standard"
 }
+
+// =============================================================================
+// CLOUDFLARE::D1::Database
+// =============================================================================
+
+/// A D1 database. Native id: {accountId}/{databaseUuid}. Renaming is not
+/// supported by the API, so changing the name replaces (and empties) the database.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::D1::Database"
+    identifier = "$.name"
+    discoverable = true
+}
+class D1Database extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::D1::Database"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Database name.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Read replication mode: disabled or auto.
+    @formae.FieldHint {}
+    readReplication: String = "disabled"
+}

@@ -14,6 +14,7 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 - `CLOUDFLARE::DNS::Zone` CRUD + discovery; delete guarded by `CLOUDFLARE_ALLOW_ZONE_DELETE=true`. No conformance fixture yet (would create a real zone; needs a throwaway domain).
 - `CLOUDFLARE::Workers::Script` CRUD + discovery; conformance passes on real Cloudflare.
 - `CLOUDFLARE::R2::Bucket` CRUD + discovery; conformance passes on real Cloudflare.
+- `CLOUDFLARE::D1::Database` CRUD + discovery; conformance passes on real Cloudflare.
 - `make build`, `make verify-schema`, `go test ./...` all pass.
 
 ## Todo
@@ -21,7 +22,7 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 2. **Zone**: add conformance fixtures once a throwaway domain is available.
 3. **Workers**: routes (the `Script` type is done).
 4. (done) R2 bucket.
-5. **D1** databases; **KV keys** (optional).
+5. **KV keys** (optional). (D1 is done.)
 6. **Rulesets/WAF/Page Rules**.
 7. (done) `resources.go` split into one file per resource type.
 9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.

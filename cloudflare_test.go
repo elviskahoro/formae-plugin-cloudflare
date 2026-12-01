@@ -519,3 +519,74 @@ func TestR2BucketLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func TestD1DatabaseLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	dbs := map[string]map[string]any{}
+	reply := func(w http.ResponseWriter, code int, result any) {
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+			"result_info": map[string]int{"total_pages": 1}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/a1/d1/database", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			d := map[string]any{"uuid": "u1", "name": b["name"], "read_replication": map[string]string{"mode": "disabled"}}
+			dbs["u1"] = d
+			reply(w, 200, d)
+			return
+		}
+		list := []map[string]any{}
+		for _, d := range dbs {
+			list = append(list, d)
+		}
+		reply(w, 200, list)
+	})
+	mux.HandleFunc("/accounts/a1/d1/database/u1", func(w http.ResponseWriter, r *http.Request) {
+		d, ok := dbs["u1"]
+		if !ok {
+			reply(w, 404, nil)
+			return
+		}
+		switch r.Method {
+		case http.MethodPatch:
+			var b struct {
+				RR map[string]string `json:"read_replication"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			d["read_replication"] = b.RR
+			reply(w, 200, d)
+		case http.MethodDelete:
+			delete(dbs, "u1")
+			reply(w, 200, nil)
+		default:
+			reply(w, 200, d)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeD1, TargetConfig: target(srv), Properties: json.RawMessage(`{"name":"app","readReplication":"auto"}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/u1" ||
+		string(cr.ProgressResult.ResourceProperties) != `{"accountId":"a1","name":"app","readReplication":"auto"}` {
+		t.Fatalf("create: %+v %s", cr.ProgressResult, cr.ProgressResult.ResourceProperties)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeD1, NativeID: "a1/u1", TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"name":"app","readReplication":"disabled"}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess || string(up.ProgressResult.ResourceProperties) != `{"accountId":"a1","name":"app","readReplication":"disabled"}` {
+		t.Fatalf("update: %+v", up.ProgressResult)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeD1, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 1 || ls.NativeIDs[0] != "a1/u1" {
+		t.Fatalf("list: %v %+v", err, ls)
+	}
+	for i := 0; i < 2; i++ {
+		dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeD1, NativeID: "a1/u1", TargetConfig: target(srv)})
+		if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+			t.Fatalf("delete #%d: %+v", i, dl.ProgressResult)
+		}
+	}
+}
