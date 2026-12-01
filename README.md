@@ -60,10 +60,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Run `go test ./...` (no credentials need
 
 ### CI conformance
 
-`.rwx/ci.yml` runs `make conformance-test` against a real throwaway account and zone. Add these RWX secrets first (the run fails without them):
+`.rwx/ci.yml` runs `make conformance-test` against a real throwaway account and zone. Add these secrets to the `formae-plugin-cloudflare` RWX vault first (the run fails without them):
 
 ```bash
-rwx vaults secrets set CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ZONE_ID=... CLOUDFLARE_ZONE_NAME=example.com
+rwx vaults secrets set --vault formae-plugin-cloudflare CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... CLOUDFLARE_ZONE_ID=... CLOUDFLARE_ZONE_NAME=example.com
 ```
 
 `scripts/ci/clean-environment.sh` runs before and after the suite and deletes leftover `formae-test-*` resources from failed runs. Extract validation needs the plugin published on the Hub.

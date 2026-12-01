@@ -57,6 +57,7 @@ tasks:
       make build
       make verify-schema
 
+  # Secrets live in the "formae-plugin-cloudflare" RWX vault.
   # Runs the conformance suite against a real, throwaway Cloudflare account and
   # zone. Needs the RWX secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
   # CLOUDFLARE_ZONE_ID and CLOUDFLARE_ZONE_NAME (see README).
@@ -70,10 +71,10 @@ tasks:
   - key: conformance
     use: [code, go, formae]
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
-      CLOUDFLARE_ZONE_NAME: ${{ secrets.CLOUDFLARE_ZONE_NAME }}
+      CLOUDFLARE_API_TOKEN: ${{ vaults.formae-plugin-cloudflare.secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vaults.formae-plugin-cloudflare.secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ZONE_ID: ${{ vaults.formae-plugin-cloudflare.secrets.CLOUDFLARE_ZONE_ID }}
+      CLOUDFLARE_ZONE_NAME: ${{ vaults.formae-plugin-cloudflare.secrets.CLOUDFLARE_ZONE_NAME }}
     run: |
       export PATH=/opt/pel/bin:$PATH
       make conformance-test
