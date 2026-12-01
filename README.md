@@ -14,6 +14,7 @@ resources. Namespace: `CLOUDFLARE`. Licensed under Apache-2.0.
 | `CLOUDFLARE::KV::Namespace` | Workers KV namespace | `{accountId}/{namespaceId}` |
 | `CLOUDFLARE::DNS::Zone` | Zone (domain). Delete is refused unless `CLOUDFLARE_ALLOW_ZONE_DELETE=true` | `{accountId}/{zoneId}` |
 | `CLOUDFLARE::Workers::Script` | Workers script (single ES module) | `{accountId}/{name}` |
+| `CLOUDFLARE::R2::Bucket` | R2 bucket (storage class updatable; delete fails if not empty) | `{accountId}/{name}` |
 
 Both types support create, read, update, delete and discovery (list).
 

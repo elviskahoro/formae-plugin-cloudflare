@@ -63,8 +63,9 @@ type envelope struct {
 	} `json:"errors"`
 	Result     json.RawMessage `json:"result"`
 	ResultInfo struct {
-		Page       int `json:"page"`
-		TotalPages int `json:"total_pages"`
+		Page       int    `json:"page"`
+		TotalPages int    `json:"total_pages"`
+		Cursor     string `json:"cursor"`
 	} `json:"result_info"`
 }
 
@@ -101,11 +102,11 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 		}
 		payload = b
 	}
-	return c.doBody(ctx, method, path, query, payload, "application/json")
+	return c.doBody(ctx, method, path, query, payload, "application/json", nil)
 }
 
 // doBody is do with a pre-encoded payload and explicit content type (e.g. multipart).
-func (c *client) doBody(ctx context.Context, method, path string, query url.Values, payload []byte, contentType string) (json.RawMessage, *envelope, error) {
+func (c *client) doBody(ctx context.Context, method, path string, query url.Values, payload []byte, contentType string, extra http.Header) (json.RawMessage, *envelope, error) {
 	u := c.baseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -120,6 +121,9 @@ func (c *client) doBody(ctx context.Context, method, path string, query url.Valu
 			return nil, nil, err
 		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
+		for k, v := range extra {
+			req.Header[k] = v
+		}
 		if payload != nil {
 			req.Header.Set("Content-Type", contentType)
 		}
