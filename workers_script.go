@@ -164,15 +164,13 @@ func moduleSource(body, contentType string) (string, error) {
 		return body, nil
 	}
 	mr := multipart.NewReader(strings.NewReader(body), params["boundary"])
-	for {
-		part, err := mr.NextPart()
-		if err != nil {
-			return "", fmt.Errorf("worker content has no parts: %w", err)
-		}
-		b, err := io.ReadAll(part)
-		if err != nil {
-			return "", err
-		}
-		return string(b), nil
+	part, err := mr.NextPart()
+	if err != nil {
+		return "", fmt.Errorf("worker content has no parts: %w", err)
 	}
+	b, err := io.ReadAll(part)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }
