@@ -11,8 +11,9 @@ import "@cloudflare/core/cloudflare.pkl"
 
 local stackName = "plugin-sdk-test-stack"
 local testRunID = read("env:FORMAE_TEST_RUN_ID")
-local accountId = read("env:CLOUDFLARE_ACCOUNT_ID")
-local zoneId = read("env:CLOUDFLARE_ZONE_ID")
+local envAccountId = read("env:CLOUDFLARE_ACCOUNT_ID")
+local envZoneId = read("env:CLOUDFLARE_ZONE_ID")
+local zoneName = read("env:CLOUDFLARE_ZONE_NAME")
 
 forma {
   new formae.Stack {
@@ -23,13 +24,13 @@ forma {
   new formae.Target {
     label = "cloudflare-test"
     namespace = "CLOUDFLARE"
-    config = new cloudflare.Config { accountId = accountId; zoneId = zoneId }
+    config = new cloudflare.Config { accountId = envAccountId; zoneId = envZoneId }
   }
 
   new cloudflare.DNSRecord {
     label = "plugin-sdk-test-record"
-    zoneId = zoneId
-    name = "formae-test-replaced-\(testRunID).example.invalid"
+    zoneId = envZoneId
+    name = "formae-test-replaced-\(testRunID).\(zoneName)"
     recordType = "TXT"
     content = "\"formae conformance\""
     ttl = 300

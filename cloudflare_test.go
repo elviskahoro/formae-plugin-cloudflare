@@ -258,3 +258,91 @@ func TestNoRetryOn4xx(t *testing.T) {
 		t.Fatalf("err=%v calls=%d", err, calls)
 	}
 }
+
+func zoneServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	zones := map[string]map[string]any{}
+	reply := func(w http.ResponseWriter, code int, result any) {
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+			"result_info": map[string]int{"total_pages": 1}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/zones", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			b["id"], b["paused"] = "z9", false
+			zones["z9"] = b
+			reply(w, 200, b)
+			return
+		}
+		list := []map[string]any{}
+		for _, z := range zones {
+			list = append(list, z)
+		}
+		reply(w, 200, list)
+	})
+	mux.HandleFunc("/zones/z9", func(w http.ResponseWriter, r *http.Request) {
+		z, ok := zones["z9"]
+		if !ok {
+			reply(w, 404, nil)
+			return
+		}
+		switch r.Method {
+		case http.MethodPatch:
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			z["paused"] = b["paused"]
+			reply(w, 200, z)
+		case http.MethodDelete:
+			delete(zones, "z9")
+			reply(w, 200, map[string]string{"id": "z9"})
+		default:
+			reply(w, 200, z)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestZoneLifecycleAndDeleteGuard(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	srv := zoneServer(t)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeZone, TargetConfig: target(srv), Properties: json.RawMessage(`{"name":"example.com","paused":true}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/z9" {
+		t.Fatalf("create: %+v", cr.ProgressResult)
+	}
+	id := cr.ProgressResult.NativeID
+	rd, _ := p.Read(ctx, &resource.ReadRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv)})
+	var props zoneProps
+	if err := json.Unmarshal([]byte(rd.Properties), &props); err != nil || props.Name != "example.com" || !props.Paused || props.ZoneType != "full" {
+		t.Fatalf("read: %v %s", err, rd.Properties)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"name":"example.com","paused":false}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess || !json.Valid(up.ProgressResult.ResourceProperties) {
+		t.Fatalf("update: %+v", up.ProgressResult)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeZone, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 1 || ls.NativeIDs[0] != id {
+		t.Fatalf("list: %v %+v", err, ls)
+	}
+
+	// Delete is refused unless explicitly enabled.
+	dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv)})
+	if dl.ProgressResult.OperationStatus != resource.OperationStatusFailure {
+		t.Fatalf("guarded delete should fail: %+v", dl.ProgressResult)
+	}
+	if rd, _ = p.Read(ctx, &resource.ReadRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv)}); rd.ErrorCode != "" {
+		t.Fatalf("zone must survive guarded delete: %+v", rd)
+	}
+	t.Setenv(allowZoneDeleteEnv, "true")
+	dl, _ = p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv)})
+	if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+		t.Fatalf("delete: %+v", dl.ProgressResult)
+	}
+}

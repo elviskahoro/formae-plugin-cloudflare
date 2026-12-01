@@ -39,8 +39,8 @@ class DNSRecord extends formae.Resource {
     @formae.FieldHint { createOnly = true }
     zoneId: String
 
-    /// Record name (fully qualified, or relative to the zone).
-    @formae.FieldHint {}
+    /// Record name (fully qualified). It is the record's identity, so changing it replaces the record.
+    @formae.FieldHint { createOnly = true }
     name: String
 
     /// Record type: A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, ...
@@ -57,7 +57,7 @@ class DNSRecord extends formae.Resource {
 
     /// Whether traffic is proxied through Cloudflare (A, AAAA, CNAME only).
     @formae.FieldHint {}
-    proxied: Boolean?
+    proxied: Boolean = false
 
     /// Priority (MX, SRV, URI).
     @formae.FieldHint {}
@@ -88,4 +88,36 @@ class KVNamespace extends formae.Resource {
     /// Namespace title.
     @formae.FieldHint {}
     title: String
+}
+
+// =============================================================================
+// CLOUDFLARE::DNS::Zone
+// =============================================================================
+
+/// A Cloudflare zone. Native id: {accountId}/{zoneId}.
+/// Deleting a zone destroys all its DNS records, so the plugin refuses unless
+/// CLOUDFLARE_ALLOW_ZONE_DELETE=true is set in the agent's environment.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::DNS::Zone"
+    identifier = "$.name"
+    discoverable = true
+}
+class DNSZone extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::DNS::Zone"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Zone (domain) name, e.g. example.com.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Zone type: full, partial or secondary.
+    @formae.FieldHint { createOnly = true }
+    zoneType: String = "full"
+
+    /// Whether Cloudflare serving is paused (DNS only, no proxying).
+    @formae.FieldHint {}
+    paused: Boolean = false
 }
