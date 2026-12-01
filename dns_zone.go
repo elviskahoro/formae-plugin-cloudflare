@@ -152,3 +152,24 @@ func (zone) list(ctx context.Context, c *client, tc targetConfig) ([]string, err
 	})
 	return ids, err
 }
+
+// zoneIDs returns the ids of every zone visible to the token (scoped to the
+// target's accountId when set).
+func (zone) zoneIDs(ctx context.Context, c *client, tc targetConfig) ([]string, error) {
+	q := url.Values{}
+	if tc.AccountID != "" {
+		q.Set("account.id", tc.AccountID)
+	}
+	ids := []string{}
+	err := c.listAll(ctx, "/zones", q, func(raw json.RawMessage) error {
+		var page []zoneAPI
+		if err := json.Unmarshal(raw, &page); err != nil {
+			return err
+		}
+		for _, z := range page {
+			ids = append(ids, z.ID)
+		}
+		return nil
+	})
+	return ids, err
+}

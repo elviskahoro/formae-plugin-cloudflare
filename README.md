@@ -16,6 +16,7 @@ resources. Namespace: `CLOUDFLARE`. Licensed under Apache-2.0.
 | `CLOUDFLARE::Workers::Script` | Workers script (single ES module) | `{accountId}/{name}` |
 | `CLOUDFLARE::R2::Bucket` | R2 bucket (storage class updatable; delete fails if not empty) | `{accountId}/{name}` |
 | `CLOUDFLARE::D1::Database` | D1 database (read replication updatable) | `{accountId}/{databaseUuid}` |
+| `CLOUDFLARE::WAF::CustomRuleset` | Zone custom firewall rules (one ruleset per zone) | `{zoneId}/{rulesetId}` |
 
 Both types support create, read, update, delete and discovery (list).
 
