@@ -26,5 +26,5 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 5. **KV keys** (optional). (D1 is done.)
 6. **Page Rules**, managed/rate-limit rulesets (custom firewall rules are done).
 7. (done) `resources.go` split into one file per resource type.
-9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.
+9. **CI**: conformance runs on PRs once the RWX secrets exist (see README); then confirm it is green.
 10. **Hub**: register on the formae Hub (installs a GitHub App) and tag a release.
