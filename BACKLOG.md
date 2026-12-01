@@ -12,12 +12,13 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 - 429/5xx retry with backoff and `Retry-After` in `client.do`, with unit tests.
 - README rewritten; CI Go version aligned with `go.mod` (1.26).
 - `CLOUDFLARE::DNS::Zone` CRUD + discovery; delete guarded by `CLOUDFLARE_ALLOW_ZONE_DELETE=true`. No conformance fixture yet (would create a real zone; needs a throwaway domain).
+- `CLOUDFLARE::Workers::Script` CRUD + discovery; conformance passes on real Cloudflare.
 - `make build`, `make verify-schema`, `go test ./...` all pass.
 
 ## Todo
 1. **Conformance**: CRUD and discovery pass against real Cloudflare (aichurch.tools). Extract can only pass once the plugin is published on the Hub (task 10); until then it 404s resolving `cloudflare@0.1.0`.
 2. **Zone**: add conformance fixtures once a throwaway domain is available.
-3. **Workers**: `CLOUDFLARE::Workers::Script` and routes.
+3. **Workers**: routes (the `Script` type is done).
 4. **R2**: `CLOUDFLARE::R2::Bucket`.
 5. **D1** databases; **KV keys** (optional).
 6. **Rulesets/WAF/Page Rules**.

@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -344,5 +346,103 @@ func TestZoneLifecycleAndDeleteGuard(t *testing.T) {
 	dl, _ = p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeZone, NativeID: id, TargetConfig: target(srv)})
 	if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
 		t.Fatalf("delete: %+v", dl.ProgressResult)
+	}
+}
+
+func TestWorkersScriptLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	scripts := map[string]string{}
+	var gotMeta string
+	reply := func(w http.ResponseWriter, code int, result any) {
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/a1/workers/scripts", func(w http.ResponseWriter, r *http.Request) {
+		list := []map[string]string{}
+		for n := range scripts {
+			list = append(list, map[string]string{"id": n})
+		}
+		reply(w, 200, list)
+	})
+	mux.HandleFunc("/accounts/a1/workers/scripts/", func(w http.ResponseWriter, r *http.Request) {
+		rest := r.URL.Path[len("/accounts/a1/workers/scripts/"):]
+		name, sub := rest, ""
+		if i := strings.Index(rest, "/"); i >= 0 {
+			name, sub = rest[:i], rest[i+1:]
+		}
+		if r.Method == http.MethodPut {
+			if err := r.ParseMultipartForm(1 << 20); err != nil {
+				reply(w, 400, nil)
+				return
+			}
+			gotMeta = r.FormValue("metadata")
+			f, _, err := r.FormFile("worker.js")
+			if err != nil {
+				reply(w, 400, nil)
+				return
+			}
+			b, _ := io.ReadAll(f)
+			scripts[name] = string(b)
+			reply(w, 200, map[string]string{"id": name})
+			return
+		}
+		src, ok := scripts[name]
+		if !ok {
+			reply(w, 404, nil)
+			return
+		}
+		switch {
+		case r.Method == http.MethodDelete:
+			delete(scripts, name)
+			reply(w, 200, nil)
+		case sub == "content/v2":
+			_, _ = w.Write([]byte(src))
+		case sub == "settings":
+			reply(w, 200, map[string]string{"compatibility_date": "2025-01-01"})
+		default:
+			reply(w, 404, nil)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeWorker, TargetConfig: target(srv), Properties: json.RawMessage(`{"name":"hello","content":"export default {}"}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/hello" {
+		t.Fatalf("create: %+v", cr.ProgressResult)
+	}
+	if !strings.Contains(gotMeta, `"main_module":"worker.js"`) || !strings.Contains(gotMeta, "2025-01-01") {
+		t.Fatalf("metadata = %s", gotMeta)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeWorker, NativeID: "a1/hello", TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"name":"hello","content":"v2"}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+		t.Fatalf("update: %+v", up.ProgressResult)
+	}
+	rd, _ := p.Read(ctx, &resource.ReadRequest{ResourceType: typeWorker, NativeID: "a1/hello", TargetConfig: target(srv)})
+	var props workerProps
+	if err := json.Unmarshal([]byte(rd.Properties), &props); err != nil || props.Content != "v2" || props.CompatibilityDate != "2025-01-01" {
+		t.Fatalf("read: %v %s", err, rd.Properties)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeWorker, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 1 || ls.NativeIDs[0] != "a1/hello" {
+		t.Fatalf("list: %v %+v", err, ls)
+	}
+	for i := 0; i < 2; i++ {
+		dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeWorker, NativeID: "a1/hello", TargetConfig: target(srv)})
+		if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+			t.Fatalf("delete #%d: %+v", i, dl.ProgressResult)
+		}
+	}
+}
+
+func TestModuleSource(t *testing.T) {
+	multi := "--b\r\nContent-Disposition: form-data; name=\"worker.js\"\r\nContent-Type: application/javascript+module\r\n\r\nexport default {};\r\n--b--\r\n"
+	if got, err := moduleSource(multi, "multipart/form-data; boundary=b"); err != nil || got != "export default {};" {
+		t.Fatalf("multipart: %q %v", got, err)
+	}
+	if got, _ := moduleSource("raw", "application/javascript"); got != "raw" {
+		t.Fatalf("raw: %q", got)
 	}
 }
