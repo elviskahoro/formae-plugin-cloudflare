@@ -1,61 +1,45 @@
 #!/bin/bash
-# © 2025 Platform Engineering Labs Inc.
+# © 2026 Elvis Kahoro
 # SPDX-License-Identifier: Apache-2.0
 #
-# Clean Environment Hook
-# ======================
-# This script is called before AND after conformance tests to clean up
-# test resources in your cloud environment.
-#
-# Purpose:
-# - Before tests: Remove orphaned resources from previous failed runs
-# - After tests: Clean up resources created during the test run
-#
-# The script should be idempotent - safe to run multiple times.
-# It should delete all resources matching the test resource prefix.
-#
-# Test resources typically use a naming convention like:
-#   formae-plugin-sdk-test-{run-id}-*
-#
-# Implementation varies by provider. Examples:
-#
-# AWS:
-#   - List and delete resources with test prefix using AWS CLI
-#   - Use resource tagging for easier identification
-#
-# OpenStack:
-#   - Use openstack CLI to list and delete test resources
-#   - Clean up in order: instances, volumes, networks, security groups, etc.
-#
-# Exit with non-zero status only for unexpected errors.
-# Missing resources (already cleaned) should not cause failures.
+# Removes leftovers from failed conformance runs. Runs before AND after the
+# tests, so it must be idempotent. It only touches resources whose name starts
+# with "formae-test-", and only when the credentials are present.
 
-set -euo pipefail
+set -u
+[ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || {
+  echo "clean-environment.sh: CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID not set, skipping"
+  exit 0
+}
 
-# Prefix used for test resources - should match what conformance tests create
-TEST_PREFIX="${TEST_PREFIX:-formae-plugin-sdk-test-}"
+API=https://api.cloudflare.com/client/v4
+A="$API/accounts/$CLOUDFLARE_ACCOUNT_ID"
+H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+PREFIX="formae-test-"
 
-echo "clean-environment.sh: Cleaning resources with prefix '${TEST_PREFIX}'"
-echo ""
-echo "To implement cleanup for your provider, edit this script."
-echo "See comments in this file for examples."
-echo ""
+# ids <url> <python expr over the parsed JSON "d" yielding "id name" lines>
+ids() { curl -s -H "$H" "$1" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+for line in ($2): print(line)
+" 2>/dev/null; }
 
-# Uncomment and modify for your provider:
-#
-# # AWS - clean up S3 buckets with test prefix
-# echo "Cleaning S3 buckets..."
-# aws s3api list-buckets --query "Buckets[?starts_with(Name, '${TEST_PREFIX}')].Name" --output text | \
-#     xargs -r -n1 aws s3 rb --force s3://
-#
-# # OpenStack - clean up instances
-# echo "Cleaning instances..."
-# openstack server list --name "^${TEST_PREFIX}" -f value -c ID | \
-#     xargs -r -n1 openstack server delete --wait
-#
-# # OpenStack - clean up volumes
-# echo "Cleaning volumes..."
-# openstack volume list --name "^${TEST_PREFIX}" -f value -c ID | \
-#     xargs -r -n1 openstack volume delete
+del() { echo "clean-environment.sh: deleting $2"; curl -s -X DELETE -H "$H" "$1" >/dev/null; }
 
-echo "clean-environment.sh: Cleanup complete (no-op - not configured)"
+ids "$A/workers/scripts" "[s['id'] for s in d['result'] if s['id'].startswith('$PREFIX')]" |
+  while read -r n; do del "$A/workers/scripts/$n" "worker $n"; done
+
+ids "$A/r2/buckets?per_page=1000" "[b['name'] for b in d['result']['buckets'] if b['name'].startswith('$PREFIX')]" |
+  while read -r n; do del "$A/r2/buckets/$n" "r2 bucket $n"; done
+
+ids "$A/d1/database?per_page=100" "[x['uuid'] for x in d['result'] if x['name'].startswith('$PREFIX')]" |
+  while read -r u; do del "$A/d1/database/$u" "d1 database $u"; done
+
+if [ -n "${CLOUDFLARE_ZONE_ID:-}" ]; then
+  Z="$API/zones/$CLOUDFLARE_ZONE_ID"
+  ids "$Z/dns_records?per_page=100" "[r['id'] for r in d['result'] if r['name'].startswith('$PREFIX')]" |
+    while read -r r; do del "$Z/dns_records/$r" "dns record $r"; done
+  ids "$Z/rulesets" "[r['id'] for r in d['result'] if r['kind']=='zone' and r['phase']=='http_request_firewall_custom' and r['name'].startswith('$PREFIX')]" |
+    while read -r r; do del "$Z/rulesets/$r" "waf ruleset $r"; done
+fi
+exit 0
