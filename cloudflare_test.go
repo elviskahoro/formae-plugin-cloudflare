@@ -446,3 +446,76 @@ func TestModuleSource(t *testing.T) {
 		t.Fatalf("raw: %q", got)
 	}
 }
+
+func TestR2BucketLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	class := map[string]string{}
+	var patchHeader string
+	reply := func(w http.ResponseWriter, code int, result any, cursor string) {
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+			"result_info": map[string]string{"cursor": cursor}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/accounts/a1/r2/buckets", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var b map[string]string
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			class[b["name"]] = "Standard"
+			reply(w, 200, map[string]string{"name": b["name"], "storage_class": "Standard"}, "")
+			return
+		}
+		// two pages: the second is requested with the cursor
+		if r.URL.Query().Get("cursor") == "" {
+			reply(w, 200, map[string]any{"buckets": []map[string]string{{"name": "one"}}}, "next")
+			return
+		}
+		reply(w, 200, map[string]any{"buckets": []map[string]string{{"name": "two"}}}, "")
+	})
+	mux.HandleFunc("/accounts/a1/r2/buckets/", func(w http.ResponseWriter, r *http.Request) {
+		name := r.URL.Path[len("/accounts/a1/r2/buckets/"):]
+		sc, ok := class[name]
+		if !ok {
+			reply(w, 404, nil, "")
+			return
+		}
+		switch r.Method {
+		case http.MethodPatch:
+			patchHeader = r.Header.Get("cf-r2-storage-class")
+			class[name] = patchHeader
+			reply(w, 200, map[string]string{"name": name, "storage_class": patchHeader}, "")
+		case http.MethodDelete:
+			delete(class, name)
+			reply(w, 200, map[string]string{}, "")
+		default:
+			reply(w, 200, map[string]string{"name": name, "storage_class": sc}, "")
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	p := &Plugin{}
+	ctx := context.Background()
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeR2, TargetConfig: target(srv), Properties: json.RawMessage(`{"name":"assets"}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/assets" {
+		t.Fatalf("create: %+v", cr.ProgressResult)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeR2, NativeID: "a1/assets", TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"name":"assets","storageClass":"InfrequentAccess"}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess || patchHeader != "InfrequentAccess" {
+		t.Fatalf("update: %+v header=%q", up.ProgressResult, patchHeader)
+	}
+	rd, _ := p.Read(ctx, &resource.ReadRequest{ResourceType: typeR2, NativeID: "a1/assets", TargetConfig: target(srv)})
+	if rd.Properties != `{"accountId":"a1","name":"assets","storageClass":"InfrequentAccess"}` {
+		t.Fatalf("read: %s", rd.Properties)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeR2, TargetConfig: target(srv)})
+	if err != nil || len(ls.NativeIDs) != 2 || ls.NativeIDs[1] != "a1/two" {
+		t.Fatalf("list (cursor pagination): %v %+v", err, ls)
+	}
+	for i := 0; i < 2; i++ {
+		dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeR2, NativeID: "a1/assets", TargetConfig: target(srv)})
+		if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+			t.Fatalf("delete #%d: %+v", i, dl.ProgressResult)
+		}
+	}
+}

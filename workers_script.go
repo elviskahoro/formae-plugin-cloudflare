@@ -58,7 +58,7 @@ func (workersScript) upload(ctx context.Context, c *client, acct string, p worke
 	if err := mw.Close(); err != nil {
 		return err
 	}
-	_, _, err = c.doBody(ctx, http.MethodPut, "/accounts/"+acct+"/workers/scripts/"+p.Name, nil, buf.Bytes(), mw.FormDataContentType())
+	_, _, err = c.doBody(ctx, http.MethodPut, "/accounts/"+acct+"/workers/scripts/"+p.Name, nil, buf.Bytes(), mw.FormDataContentType(), nil)
 	return err
 }
 

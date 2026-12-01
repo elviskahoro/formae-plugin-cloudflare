@@ -151,3 +151,29 @@ class WorkersScript extends formae.Resource {
     @formae.FieldHint {}
     compatibilityDate: String = "2025-01-01"
 }
+
+// =============================================================================
+// CLOUDFLARE::R2::Bucket
+// =============================================================================
+
+/// An R2 bucket. Native id: {accountId}/{name}. Deleting a bucket that still holds objects fails.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::R2::Bucket"
+    identifier = "$.name"
+    discoverable = true
+}
+class R2Bucket extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::R2::Bucket"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Bucket name (3-63 chars, lowercase letters, digits, hyphens).
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Default storage class: Standard or InfrequentAccess.
+    @formae.FieldHint {}
+    storageClass: String = "Standard"
+}
