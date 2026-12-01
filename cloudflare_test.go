@@ -590,3 +590,77 @@ func TestD1DatabaseLifecycle(t *testing.T) {
 		}
 	}
 }
+
+func TestWAFCustomRulesetLifecycle(t *testing.T) {
+	t.Setenv("CLOUDFLARE_API_TOKEN", "tok")
+	sets := map[string]map[string]any{}
+	reply := func(w http.ResponseWriter, code int, result any) {
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(map[string]any{"success": code < 300, "result": result,
+			"result_info": map[string]int{"total_pages": 1}, "errors": []map[string]any{{"code": 1, "message": "boom"}}})
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/zones/z1/rulesets", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			if b["phase"] != "http_request_firewall_custom" || b["kind"] != "zone" {
+				reply(w, 400, nil)
+				return
+			}
+			b["id"] = "rs1"
+			sets["rs1"] = b
+			reply(w, 200, b)
+			return
+		}
+		list := []map[string]any{{"id": "managed", "kind": "managed", "phase": "http_request_sanitize"}}
+		for _, s := range sets {
+			list = append(list, s)
+		}
+		reply(w, 200, list)
+	})
+	mux.HandleFunc("/zones/z1/rulesets/rs1", func(w http.ResponseWriter, r *http.Request) {
+		s, ok := sets["rs1"]
+		if !ok {
+			reply(w, 404, nil)
+			return
+		}
+		switch r.Method {
+		case http.MethodPut:
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			s["name"], s["rules"] = b["name"], b["rules"]
+			reply(w, 200, s)
+		case http.MethodDelete:
+			delete(sets, "rs1")
+			reply(w, 200, nil)
+		default:
+			reply(w, 200, s)
+		}
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	p := &Plugin{}
+	ctx := context.Background()
+	tgt, _ := json.Marshal(targetConfig{AccountID: "a1", ZoneID: "z1", BaseURL: srv.URL})
+
+	cr, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeWAF, TargetConfig: tgt,
+		Properties: json.RawMessage(`{"zoneId":"z1","name":"edge","rules":[{"description":"d","expression":"(ip.src eq 192.0.2.1)","action":"block","enabled":true}]}`)})
+	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "z1/rs1" {
+		t.Fatalf("create: %+v", cr.ProgressResult)
+	}
+	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeWAF, NativeID: "z1/rs1", TargetConfig: tgt, DesiredProperties: json.RawMessage(`{"zoneId":"z1","name":"edge"}`)})
+	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess || string(up.ProgressResult.ResourceProperties) != `{"zoneId":"z1","name":"edge","rules":[]}` {
+		t.Fatalf("update to no rules: %+v %s", up.ProgressResult, up.ProgressResult.ResourceProperties)
+	}
+	ls, err := p.List(ctx, &resource.ListRequest{ResourceType: typeWAF, TargetConfig: tgt})
+	if err != nil || len(ls.NativeIDs) != 1 || ls.NativeIDs[0] != "z1/rs1" {
+		t.Fatalf("list should only return the custom ruleset: %v %+v", err, ls)
+	}
+	for i := 0; i < 2; i++ {
+		dl, _ := p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeWAF, NativeID: "z1/rs1", TargetConfig: tgt})
+		if dl.ProgressResult.OperationStatus != resource.OperationStatusSuccess {
+			t.Fatalf("delete #%d: %+v", i, dl.ProgressResult)
+		}
+	}
+}

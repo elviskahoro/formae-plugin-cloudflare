@@ -21,6 +21,7 @@ const (
 	typeWorker    = "CLOUDFLARE::Workers::Script"
 	typeR2        = "CLOUDFLARE::R2::Bucket"
 	typeD1        = "CLOUDFLARE::D1::Database"
+	typeWAF       = "CLOUDFLARE::WAF::CustomRuleset"
 )
 
 // provisioner is the per-resource-type contract.
@@ -39,6 +40,7 @@ var provisioners = map[string]provisioner{
 	typeWorker:    workersScript{},
 	typeR2:        r2Bucket{},
 	typeD1:        d1Database{},
+	typeWAF:       wafRuleset{},
 }
 
 func splitID(id string) (string, string, error) {

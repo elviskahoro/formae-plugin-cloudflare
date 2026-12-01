@@ -15,6 +15,7 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 - `CLOUDFLARE::Workers::Script` CRUD + discovery; conformance passes on real Cloudflare.
 - `CLOUDFLARE::R2::Bucket` CRUD + discovery; conformance passes on real Cloudflare.
 - `CLOUDFLARE::D1::Database` CRUD + discovery; conformance passes on real Cloudflare.
+- `CLOUDFLARE::WAF::CustomRuleset` CRUD + discovery; conformance passes on real Cloudflare.
 - `make build`, `make verify-schema`, `go test ./...` all pass.
 
 ## Todo
@@ -23,7 +24,7 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 3. **Workers**: routes (the `Script` type is done).
 4. (done) R2 bucket.
 5. **KV keys** (optional). (D1 is done.)
-6. **Rulesets/WAF/Page Rules**.
+6. **Page Rules**, managed/rate-limit rulesets (custom firewall rules are done).
 7. (done) `resources.go` split into one file per resource type.
 9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.
 10. **Hub**: register on the formae Hub (installs a GitHub App) and tag a release.

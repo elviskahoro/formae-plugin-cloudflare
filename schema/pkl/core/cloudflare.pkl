@@ -204,3 +204,45 @@ class D1Database extends formae.Resource {
     @formae.FieldHint {}
     readReplication: String = "disabled"
 }
+
+// =============================================================================
+// CLOUDFLARE::WAF::CustomRuleset
+// =============================================================================
+
+/// One custom firewall rule.
+class WAFRule {
+    /// Human-readable description.
+    description: String
+
+    /// Wirefilter expression, e.g. `(http.request.uri.path eq "/admin")`.
+    expression: String
+
+    /// Action: block, challenge, js_challenge, managed_challenge, skip, log.
+    action: String
+
+    /// Whether the rule is active.
+    enabled: Boolean = true
+}
+
+/// A zone's custom firewall rules (phase http_request_firewall_custom).
+/// Native id: {zoneId}/{rulesetId}. Cloudflare allows one such ruleset per zone.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::WAF::CustomRuleset"
+    identifier = "$.name"
+    discoverable = true
+}
+class WAFCustomRuleset extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::WAF::CustomRuleset"
+
+    /// The zone the ruleset belongs to.
+    @formae.FieldHint { createOnly = true }
+    zoneId: String
+
+    /// Ruleset name. It is the ruleset's identity, so changing it replaces the ruleset.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Ordered custom rules.
+    @formae.FieldHint {}
+    rules: Listing<WAFRule>
+}
