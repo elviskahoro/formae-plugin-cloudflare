@@ -39,8 +39,8 @@ class DNSRecord extends formae.Resource {
     @formae.FieldHint { createOnly = true }
     zoneId: String
 
-    /// Record name (fully qualified, or relative to the zone).
-    @formae.FieldHint {}
+    /// Record name (fully qualified). It is the record's identity, so changing it replaces the record.
+    @formae.FieldHint { createOnly = true }
     name: String
 
     /// Record type: A, AAAA, CNAME, TXT, MX, NS, SRV, CAA, ...
@@ -57,7 +57,7 @@ class DNSRecord extends formae.Resource {
 
     /// Whether traffic is proxied through Cloudflare (A, AAAA, CNAME only).
     @formae.FieldHint {}
-    proxied: Boolean?
+    proxied: Boolean = false
 
     /// Priority (MX, SRV, URI).
     @formae.FieldHint {}
