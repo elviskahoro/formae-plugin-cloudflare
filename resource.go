@@ -18,6 +18,7 @@ const (
 	typeDNSRecord = "CLOUDFLARE::DNS::Record"
 	typeKVNS      = "CLOUDFLARE::KV::Namespace"
 	typeZone      = "CLOUDFLARE::DNS::Zone"
+	typeWorker    = "CLOUDFLARE::Workers::Script"
 )
 
 // provisioner is the per-resource-type contract.
@@ -33,6 +34,7 @@ var provisioners = map[string]provisioner{
 	typeDNSRecord: dnsRecord{},
 	typeKVNS:      kvNamespace{},
 	typeZone:      zone{},
+	typeWorker:    workersScript{},
 }
 
 func splitID(id string) (string, string, error) {

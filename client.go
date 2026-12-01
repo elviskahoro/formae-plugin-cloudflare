@@ -101,6 +101,11 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 		}
 		payload = b
 	}
+	return c.doBody(ctx, method, path, query, payload, "application/json")
+}
+
+// doBody is do with a pre-encoded payload and explicit content type (e.g. multipart).
+func (c *client) doBody(ctx context.Context, method, path string, query url.Values, payload []byte, contentType string) (json.RawMessage, *envelope, error) {
 	u := c.baseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -116,7 +121,7 @@ func (c *client) do(ctx context.Context, method, path string, query url.Values, 
 		}
 		req.Header.Set("Authorization", "Bearer "+c.token)
 		if payload != nil {
-			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Type", contentType)
 		}
 		resp, err := c.http.Do(req)
 		var delay time.Duration
@@ -183,4 +188,27 @@ func (c *client) listAll(ctx context.Context, path string, query url.Values, fn 
 			return nil
 		}
 	}
+}
+
+// getText fetches an endpoint that returns a raw (non-envelope) body, such as Workers script content.
+func (c *client) getText(ctx context.Context, path string) (string, string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", "", err
+	}
+	if resp.StatusCode >= 300 {
+		_, _, perr := parseResponse(resp.StatusCode, raw)
+		return "", "", perr
+	}
+	return string(raw), resp.Header.Get("Content-Type"), nil
 }

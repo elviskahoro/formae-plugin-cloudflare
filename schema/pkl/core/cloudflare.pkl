@@ -121,3 +121,33 @@ class DNSZone extends formae.Resource {
     @formae.FieldHint {}
     paused: Boolean = false
 }
+
+// =============================================================================
+// CLOUDFLARE::Workers::Script
+// =============================================================================
+
+/// A Workers script, deployed as a single ES module. Native id: {accountId}/{name}.
+@formae.ResourceHint {
+    type = "CLOUDFLARE::Workers::Script"
+    identifier = "$.name"
+    discoverable = true
+}
+class WorkersScript extends formae.Resource {
+    fixed hidden type: String = "CLOUDFLARE::Workers::Script"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Script name. It is the script's identity, so changing it replaces the script.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// ES module source code (uploaded as worker.js).
+    @formae.FieldHint {}
+    content: String
+
+    /// Workers runtime compatibility date (YYYY-MM-DD).
+    @formae.FieldHint {}
+    compatibilityDate: String = "2025-01-01"
+}
