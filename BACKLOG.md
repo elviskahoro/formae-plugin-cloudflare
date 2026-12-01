@@ -21,6 +21,6 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 4. **R2**: `CLOUDFLARE::R2::Bucket`.
 5. **D1** databases; **KV keys** (optional).
 6. **Rulesets/WAF/Page Rules**.
-7. **Refactor**: split `resources.go` into one file per resource type once there are more than 3.
+7. (done) `resources.go` split into one file per resource type.
 9. **CI**: fill in `.rwx/ci.yml` credentials and run conformance on PRs.
 10. **Hub**: register on the formae Hub (installs a GitHub App) and tag a release.

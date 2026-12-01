@@ -6,7 +6,7 @@ Namespace: `CLOUDFLARE` (resource types look like `CLOUDFLARE::<Module>::<Resour
 
 ## Layout
 - `cloudflare.go`: `ResourcePlugin` implementation: dispatch, target config, CRUD, List.
-- `client.go`: Cloudflare v4 HTTP client. `resources.go`: one provisioner per resource type (DNS Record, KV Namespace).
+- `client.go`: Cloudflare v4 HTTP client. `resource.go`: provisioner interface and shared helpers; one file per resource type (`dns_record.go`, `dns_zone.go`, `kv_namespace.go`).
 - `cloudflare_test.go`: unit tests against an in-memory fake API (`go test ./...`, no credentials needed).
 - `main.go`: plugin entrypoint.
 - `schema/pkl/`: Pkl resource schemas (one module per Cloudflare product).
