@@ -29,6 +29,5 @@ forma {
     label = "plugin-sdk-test-bucket"
     accountId = envAccountId
     name = "formae-test-replaced-\(testRunID)"
-    storageClass = "InfrequentAccess"
   }
 }

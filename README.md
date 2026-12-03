@@ -58,6 +58,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Run `go test ./...` (no credentials need
 `make build`, `make verify-schema`. `make conformance-test` creates real resources and needs
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_ZONE_ID` for a throwaway account.
 
+> **Billing risk:** R2 Infrequent Access has no free tier and bills per operation, so one test run can cost about $10. The conformance fixtures use `Standard` storage only; Infrequent Access is covered by the unit tests against the fake API. Do not add `storageClass = "InfrequentAccess"` to `testdata/`.
+
 ### CI conformance
 
 `.rwx/ci.yml` runs `make conformance-test` against a real throwaway account and zone. Add these secrets to the `formae-plugin-cloudflare` RWX vault first (the run fails without them):

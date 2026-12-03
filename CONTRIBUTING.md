@@ -64,6 +64,8 @@ make conformance-test                  # Latest formae version
 make conformance-test VERSION=0.80.0   # Specific version
 ```
 
+**Billing risk:** conformance tests run against a real account. R2 Infrequent Access has no free tier and a single run billed about $10, so keep fixtures on `Standard` storage and cover Infrequent Access in unit tests. The R2 bucket has no non-IA mutable field, so it has no `-update.pkl` fixture.
+
 The `scripts/ci/clean-environment.sh` script cleans up test resources.
 It runs before and after conformance tests and should be idempotent.
 
