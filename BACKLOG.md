@@ -16,6 +16,7 @@ Each item is sized for one agent / one PR. Import into beads (`bd create`) when 
 - `CLOUDFLARE::R2::Bucket` CRUD + discovery; conformance passes on real Cloudflare.
 - `CLOUDFLARE::D1::Database` CRUD + discovery; conformance passes on real Cloudflare.
 - `CLOUDFLARE::WAF::CustomRuleset` CRUD + discovery; conformance passes on real Cloudflare.
+- R2 conformance fixtures use `Standard` only (Infrequent Access billed ~$10/run, #23); the bucket update fixture was removed.
 - `make build`, `make verify-schema`, `go test ./...` all pass.
 
 ## Todo

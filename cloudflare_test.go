@@ -461,8 +461,12 @@ func TestR2BucketLifecycle(t *testing.T) {
 		if r.Method == http.MethodPost {
 			var b map[string]string
 			_ = json.NewDecoder(r.Body).Decode(&b)
-			class[b["name"]] = "Standard"
-			reply(w, 200, map[string]string{"name": b["name"], "storage_class": "Standard"}, "")
+			sc := "Standard"
+			if b["storageClass"] != "" {
+				sc = b["storageClass"]
+			}
+			class[b["name"]] = sc
+			reply(w, 200, map[string]string{"name": b["name"], "storage_class": sc}, "")
 			return
 		}
 		// two pages: the second is requested with the cursor
@@ -500,6 +504,12 @@ func TestR2BucketLifecycle(t *testing.T) {
 	if cr.ProgressResult.OperationStatus != resource.OperationStatusSuccess || cr.ProgressResult.NativeID != "a1/assets" {
 		t.Fatalf("create: %+v", cr.ProgressResult)
 	}
+	// Infrequent Access is billed on real Cloudflare, so only the fake API covers it.
+	ia, _ := p.Create(ctx, &resource.CreateRequest{ResourceType: typeR2, TargetConfig: target(srv), Properties: json.RawMessage(`{"name":"cold","storageClass":"InfrequentAccess"}`)})
+	if ia.ProgressResult.OperationStatus != resource.OperationStatusSuccess || class["cold"] != "InfrequentAccess" {
+		t.Fatalf("create IA: %+v class=%q", ia.ProgressResult, class["cold"])
+	}
+	_, _ = p.Delete(ctx, &resource.DeleteRequest{ResourceType: typeR2, NativeID: "a1/cold", TargetConfig: target(srv)})
 	up, _ := p.Update(ctx, &resource.UpdateRequest{ResourceType: typeR2, NativeID: "a1/assets", TargetConfig: target(srv), DesiredProperties: json.RawMessage(`{"name":"assets","storageClass":"InfrequentAccess"}`)})
 	if up.ProgressResult.OperationStatus != resource.OperationStatusSuccess || patchHeader != "InfrequentAccess" {
 		t.Fatalf("update: %+v header=%q", up.ProgressResult, patchHeader)
