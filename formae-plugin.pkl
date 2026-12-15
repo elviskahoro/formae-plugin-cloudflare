@@ -8,19 +8,18 @@
 // Plugin name used as the directory name and binary name.
 name = "cloudflare"
 
-// TODO: Update version following semver
 version = "0.1.0"
 
 // Namespace appears in resource type IDs as the uppercase prefix: <NAMESPACE>::<Module>::<Resource>.
-namespace = "CLOUDFLARE"
+namespace = "NET"
 
-// TODO: One-line summary shown in `formae plugin list/info` output
+// One-line summary shown in `formae plugin list/info` output.
 summary = "Manage Cloudflare resources (DNS, Workers, R2, etc.) with formae"
 
 // Plugin description populated from --description at scaffold time.
 description = "formae plugin for managing Cloudflare resources"
 
-// TODO: Category for the plugin directory listing.
+// Category for the plugin directory listing.
 // Common values: "cloud", "network", "config", "observability", "auth", "other"
 category = "cloud"
 

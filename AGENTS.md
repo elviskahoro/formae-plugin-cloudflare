@@ -2,7 +2,7 @@
 
 A [formae](https://github.com/platform-engineering-labs/formae) plugin that manages Cloudflare
 resources. Scaffolded with `formae plugin init` from the official plugin template.
-Namespace: `CLOUDFLARE` (resource types look like `CLOUDFLARE::<Module>::<Resource>`).
+Namespace: `NET` (resource types look like `NET::<Module>::<Resource>`).
 
 ## Layout
 - `cloudflare.go`: `ResourcePlugin` implementation: dispatch, target config, CRUD, List.

@@ -14,7 +14,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::DNS::Zone   native id: {accountId}/{zoneId}
+// NET::DNS::Zone   native id: {accountId}/{zoneId}
 // ---------------------------------------------------------------------------
 
 // allowZoneDeleteEnv must be "true" for the plugin to delete a zone. Deleting a

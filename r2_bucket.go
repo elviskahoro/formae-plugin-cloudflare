@@ -13,7 +13,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::R2::Bucket   native id: {accountId}/{bucketName}
+// NET::R2::Bucket   native id: {accountId}/{bucketName}
 // ---------------------------------------------------------------------------
 
 type r2Bucket struct{}

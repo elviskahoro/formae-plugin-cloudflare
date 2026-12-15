@@ -13,7 +13,7 @@ forma {
 
   new formae.Target {
     label = "cloudflare"
-    namespace = "CLOUDFLARE"
+    namespace = "NET"
     config = new cloudflare.Config { accountId = "YOUR_ACCOUNT_ID" }
   }
 

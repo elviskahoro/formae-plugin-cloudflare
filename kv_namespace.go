@@ -12,7 +12,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::KV::Namespace   native id: {accountId}/{namespaceId}
+// NET::KV::Namespace   native id: {accountId}/{namespaceId}
 // ---------------------------------------------------------------------------
 
 type kvNamespace struct{}

@@ -22,7 +22,7 @@ forma {
 
   new formae.Target {
     label = "cloudflare-test"
-    namespace = "CLOUDFLARE"
+    namespace = "NET"
     config = new cloudflare.Config { accountId = envAccountId; zoneId = envZoneId }
   }
 
