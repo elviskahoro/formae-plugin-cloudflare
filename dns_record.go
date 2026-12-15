@@ -48,6 +48,24 @@ func (p dnsProps) body() dnsAPI {
 	return dnsAPI{Name: p.Name, Type: p.Type, Content: p.Content, TTL: ttl, Proxied: p.Proxied, Priority: p.Priority, Comment: p.Comment}
 }
 
+// validate rejects combinations Cloudflare would refuse, before any API call.
+func (p dnsProps) validate() error {
+	switch p.Type {
+	case "MX", "SRV":
+		if p.Priority == nil {
+			return fmt.Errorf("priority is required for %s records", p.Type)
+		}
+	}
+	if p.Proxied != nil && *p.Proxied {
+		switch p.Type {
+		case "A", "AAAA", "CNAME":
+		default:
+			return fmt.Errorf("proxied can only be set for A, AAAA and CNAME records, not %s", p.Type)
+		}
+	}
+	return nil
+}
+
 func dnsOut(zoneID string, r dnsAPI) (json.RawMessage, error) {
 	return json.Marshal(dnsProps{ZoneID: zoneID, Name: r.Name, Type: r.Type, Content: r.Content, TTL: r.TTL, Proxied: r.Proxied, Priority: r.Priority, Comment: r.Comment})
 }
@@ -59,6 +77,9 @@ func (dnsRecord) create(ctx context.Context, c *client, _ targetConfig, props js
 	}
 	if p.ZoneID == "" {
 		return "", nil, fmt.Errorf("zoneId is required")
+	}
+	if err := p.validate(); err != nil {
+		return "", nil, err
 	}
 	res, _, err := c.do(ctx, http.MethodPost, "/zones/"+p.ZoneID+"/dns_records", nil, p.body())
 	if err != nil {
@@ -95,6 +116,9 @@ func (dnsRecord) update(ctx context.Context, c *client, _ targetConfig, id strin
 	}
 	var p dnsProps
 	if err := json.Unmarshal(desired, &p); err != nil {
+		return nil, err
+	}
+	if err := p.validate(); err != nil {
 		return nil, err
 	}
 	res, _, err := c.do(ctx, http.MethodPut, "/zones/"+zone+"/dns_records/"+rec, nil, p.body())

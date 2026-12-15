@@ -44,6 +44,21 @@ new formae.Target {
 - Requests that get HTTP 429 or 5xx are retried up to 5 attempts with exponential backoff,
   honouring `Retry-After`. Transport errors are retried for GET requests only.
 - Deleting a resource that no longer exists succeeds.
+- DNS records are validated before any API call: `MX` and `SRV` require `priority`, and `proxied` is only allowed on `A`, `AAAA` and `CNAME`.
+
+### DNS record content by type
+
+| Type | `content` | Example | `priority` |
+|------|-----------|---------|------------|
+| A | IPv4 address | `192.0.2.1` | no |
+| AAAA | IPv6 address | `2001:db8::1` | no |
+| CNAME | target hostname | `target.example.com` | no |
+| MX | mail server hostname | `mail.example.com` | required |
+| TXT | text value | `v=spf1 include:_spf.example.com ~all` | no |
+| NS | nameserver hostname | `ns1.example.com` | no |
+| CAA | `flags tag value` | `0 issue "letsencrypt.org"` | no |
+| SRV | `weight port target` | `5 5060 sipserver.example.com` | required |
+
 
 ## Examples
 
