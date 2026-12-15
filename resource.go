@@ -15,13 +15,13 @@ import (
 )
 
 const (
-	typeDNSRecord = "CLOUDFLARE::DNS::Record"
-	typeKVNS      = "CLOUDFLARE::KV::Namespace"
-	typeZone      = "CLOUDFLARE::DNS::Zone"
-	typeWorker    = "CLOUDFLARE::Workers::Script"
-	typeR2        = "CLOUDFLARE::R2::Bucket"
-	typeD1        = "CLOUDFLARE::D1::Database"
-	typeWAF       = "CLOUDFLARE::WAF::CustomRuleset"
+	typeDNSRecord = "NET::DNS::Record"
+	typeKVNS      = "NET::KV::Namespace"
+	typeZone      = "NET::DNS::Zone"
+	typeWorker    = "NET::Workers::Script"
+	typeR2        = "NET::R2::Bucket"
+	typeD1        = "NET::D1::Database"
+	typeWAF       = "NET::WAF::CustomRuleset"
 )
 
 // provisioner is the per-resource-type contract.

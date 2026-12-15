@@ -1,7 +1,7 @@
 # formae plugin for Cloudflare
 
 A [formae](https://github.com/platform-engineering-labs/formae) plugin that manages Cloudflare
-resources. Namespace: `CLOUDFLARE`. Licensed under Apache-2.0.
+resources. Namespace: `NET`. Licensed under Apache-2.0.
 
 > Status: unit-tested against an in-memory fake API. The conformance suite has not yet been run
 > against real Cloudflare.
@@ -10,13 +10,13 @@ resources. Namespace: `CLOUDFLARE`. Licensed under Apache-2.0.
 
 | Resource Type | Description | Native ID |
 |---------------|-------------|-----------|
-| `CLOUDFLARE::DNS::Record` | DNS record in a zone (the record type field is `recordType`) | `{zoneId}/{recordId}` |
-| `CLOUDFLARE::KV::Namespace` | Workers KV namespace | `{accountId}/{namespaceId}` |
-| `CLOUDFLARE::DNS::Zone` | Zone (domain). Delete is refused unless `CLOUDFLARE_ALLOW_ZONE_DELETE=true` | `{accountId}/{zoneId}` |
-| `CLOUDFLARE::Workers::Script` | Workers script (single ES module) | `{accountId}/{name}` |
-| `CLOUDFLARE::R2::Bucket` | R2 bucket (storage class updatable; delete fails if not empty) | `{accountId}/{name}` |
-| `CLOUDFLARE::D1::Database` | D1 database (read replication updatable) | `{accountId}/{databaseUuid}` |
-| `CLOUDFLARE::WAF::CustomRuleset` | Zone custom firewall rules (one ruleset per zone) | `{zoneId}/{rulesetId}` |
+| `NET::DNS::Record` | DNS record in a zone (the record type field is `recordType`) | `{zoneId}/{recordId}` |
+| `NET::KV::Namespace` | Workers KV namespace | `{accountId}/{namespaceId}` |
+| `NET::DNS::Zone` | Zone (domain). Delete is refused unless `CLOUDFLARE_ALLOW_ZONE_DELETE=true` | `{accountId}/{zoneId}` |
+| `NET::Workers::Script` | Workers script (single ES module) | `{accountId}/{name}` |
+| `NET::R2::Bucket` | R2 bucket (storage class updatable; delete fails if not empty) | `{accountId}/{name}` |
+| `NET::D1::Database` | D1 database (read replication updatable) | `{accountId}/{databaseUuid}` |
+| `NET::WAF::CustomRuleset` | Zone custom firewall rules (one ruleset per zone) | `{zoneId}/{rulesetId}` |
 
 Both types support create, read, update, delete and discovery (list).
 
@@ -30,7 +30,7 @@ Set `CLOUDFLARE_API_TOKEN` in the environment of the formae agent. Use a scoped 
 ```pkl
 new formae.Target {
     label = "cloudflare"
-    namespace = "CLOUDFLARE"
+    namespace = "NET"
     config = new Mapping {
         ["accountId"] = "<account id>"
         ["zoneId"] = "<zone id>"

@@ -13,7 +13,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::DNS::Record   native id: {zoneId}/{recordId}
+// NET::DNS::Record   native id: {zoneId}/{recordId}
 // ---------------------------------------------------------------------------
 
 type dnsRecord struct{}

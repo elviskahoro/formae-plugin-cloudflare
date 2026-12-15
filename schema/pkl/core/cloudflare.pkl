@@ -19,21 +19,21 @@ open class Config {
     /// Override the API base URL (testing only).
     baseUrl: String?
 
-    fixed Type: String = "CLOUDFLARE"
+    fixed Type: String = "NET"
 }
 
 // =============================================================================
-// CLOUDFLARE::DNS::Record
+// NET::DNS::Record
 // =============================================================================
 
 /// A DNS record in a Cloudflare zone. Native id: {zoneId}/{recordId}.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::DNS::Record"
+    type = "NET::DNS::Record"
     identifier = "$.name"
     discoverable = true
 }
 class DNSRecord extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::DNS::Record"
+    fixed hidden type: String = "NET::DNS::Record"
 
     /// The zone the record belongs to. Moving a record to another zone replaces it.
     @formae.FieldHint { createOnly = true }
@@ -69,17 +69,17 @@ class DNSRecord extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::KV::Namespace
+// NET::KV::Namespace
 // =============================================================================
 
 /// A Workers KV namespace. Native id: {accountId}/{namespaceId}.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::KV::Namespace"
+    type = "NET::KV::Namespace"
     identifier = "$.title"
     discoverable = true
 }
 class KVNamespace extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::KV::Namespace"
+    fixed hidden type: String = "NET::KV::Namespace"
 
     /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
@@ -91,19 +91,19 @@ class KVNamespace extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::DNS::Zone
+// NET::DNS::Zone
 // =============================================================================
 
 /// A Cloudflare zone. Native id: {accountId}/{zoneId}.
 /// Deleting a zone destroys all its DNS records, so the plugin refuses unless
 /// CLOUDFLARE_ALLOW_ZONE_DELETE=true is set in the agent's environment.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::DNS::Zone"
+    type = "NET::DNS::Zone"
     identifier = "$.name"
     discoverable = true
 }
 class DNSZone extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::DNS::Zone"
+    fixed hidden type: String = "NET::DNS::Zone"
 
     /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
@@ -123,17 +123,17 @@ class DNSZone extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::Workers::Script
+// NET::Workers::Script
 // =============================================================================
 
 /// A Workers script, deployed as a single ES module. Native id: {accountId}/{name}.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::Workers::Script"
+    type = "NET::Workers::Script"
     identifier = "$.name"
     discoverable = true
 }
 class WorkersScript extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::Workers::Script"
+    fixed hidden type: String = "NET::Workers::Script"
 
     /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
@@ -153,17 +153,17 @@ class WorkersScript extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::R2::Bucket
+// NET::R2::Bucket
 // =============================================================================
 
 /// An R2 bucket. Native id: {accountId}/{name}. Deleting a bucket that still holds objects fails.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::R2::Bucket"
+    type = "NET::R2::Bucket"
     identifier = "$.name"
     discoverable = true
 }
 class R2Bucket extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::R2::Bucket"
+    fixed hidden type: String = "NET::R2::Bucket"
 
     /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
@@ -179,18 +179,18 @@ class R2Bucket extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::D1::Database
+// NET::D1::Database
 // =============================================================================
 
 /// A D1 database. Native id: {accountId}/{databaseUuid}. Renaming is not
 /// supported by the API, so changing the name replaces (and empties) the database.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::D1::Database"
+    type = "NET::D1::Database"
     identifier = "$.name"
     discoverable = true
 }
 class D1Database extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::D1::Database"
+    fixed hidden type: String = "NET::D1::Database"
 
     /// Account id. Falls back to the target's accountId when omitted.
     @formae.FieldHint { createOnly = true }
@@ -206,7 +206,7 @@ class D1Database extends formae.Resource {
 }
 
 // =============================================================================
-// CLOUDFLARE::WAF::CustomRuleset
+// NET::WAF::CustomRuleset
 // =============================================================================
 
 /// One custom firewall rule.
@@ -227,12 +227,12 @@ class WAFRule {
 /// A zone's custom firewall rules (phase http_request_firewall_custom).
 /// Native id: {zoneId}/{rulesetId}. Cloudflare allows one such ruleset per zone.
 @formae.ResourceHint {
-    type = "CLOUDFLARE::WAF::CustomRuleset"
+    type = "NET::WAF::CustomRuleset"
     identifier = "$.name"
     discoverable = true
 }
 class WAFCustomRuleset extends formae.Resource {
-    fixed hidden type: String = "CLOUDFLARE::WAF::CustomRuleset"
+    fixed hidden type: String = "NET::WAF::CustomRuleset"
 
     /// The zone the ruleset belongs to.
     @formae.FieldHint { createOnly = true }

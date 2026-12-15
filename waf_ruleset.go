@@ -12,7 +12,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::WAF::CustomRuleset   native id: {zoneId}/{rulesetId}
+// NET::WAF::CustomRuleset   native id: {zoneId}/{rulesetId}
 //
 // A zone's custom firewall rules (phase http_request_firewall_custom). Cloudflare
 // allows one such ruleset per zone.

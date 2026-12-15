@@ -12,7 +12,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::D1::Database   native id: {accountId}/{databaseUuid}
+// NET::D1::Database   native id: {accountId}/{databaseUuid}
 // ---------------------------------------------------------------------------
 
 type d1Database struct{}

@@ -18,7 +18,7 @@ import (
 )
 
 // ---------------------------------------------------------------------------
-// CLOUDFLARE::Workers::Script   native id: {accountId}/{scriptName}
+// NET::Workers::Script   native id: {accountId}/{scriptName}
 // ---------------------------------------------------------------------------
 
 const workerMainModule = "worker.js"

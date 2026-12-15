@@ -47,7 +47,7 @@ func (p *Plugin) DiscoveryFilters() []model.MatchFilter {
 	// Example: exclude resources with a specific tag
 	// return []model.MatchFilter{
 	//     {
-	//         ResourceTypes: []string{"CLOUDFLARE::Service::Resource"},
+	//         ResourceTypes: []string{"NET::Service::Resource"},
 	//         Conditions: []model.FilterCondition{
 	//             {PropertyPath: "$.Tags[?(@.Key=='skip-discovery')].Value", PropertyValue: "true"},
 	//         },
@@ -66,7 +66,7 @@ func (p *Plugin) LabelConfig() model.LabelConfig {
 
 		// Override for specific resource types
 		ResourceOverrides: map[string]string{
-			"CLOUDFLARE::KV::Namespace": "$.title",
+			"NET::KV::Namespace": "$.title",
 		},
 	}
 }
