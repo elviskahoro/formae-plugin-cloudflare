@@ -30,6 +30,18 @@ type workerProps struct {
 	Name              string `json:"name"`
 	Content           string `json:"content"`
 	CompatibilityDate string `json:"compatibilityDate,omitempty"`
+	// DurableObjects binds Durable Object classes exported by the script.
+	DurableObjects []doBinding `json:"durableObjects,omitempty"`
+	// MigrationTag and NewSqliteClasses create SQLite-backed DO classes on first upload.
+	MigrationTag     string   `json:"migrationTag,omitempty"`
+	NewSqliteClasses []string `json:"newSqliteClasses,omitempty"`
+	// DurableObjectNamespaceIDs (output only) maps binding name to namespace id.
+	DurableObjectNamespaceIDs map[string]string `json:"durableObjectNamespaceIds,omitempty"`
+}
+
+type doBinding struct {
+	Name      string `json:"name"`
+	ClassName string `json:"className"`
 }
 
 // upload PUTs the script as an ES module (multipart: metadata + worker.js).
@@ -39,6 +51,23 @@ func (workersScript) upload(ctx context.Context, c *client, acct string, p worke
 		p.CompatibilityDate = "2025-01-01"
 	}
 	meta["compatibility_date"] = p.CompatibilityDate
+	if len(p.DurableObjects) > 0 {
+		bs := []map[string]string{}
+		for _, b := range p.DurableObjects {
+			bs = append(bs, map[string]string{"type": "durable_object_namespace", "name": b.Name, "class_name": b.ClassName})
+		}
+		meta["bindings"] = bs
+	}
+	if len(p.NewSqliteClasses) > 0 {
+		tag := p.MigrationTag
+		if tag == "" {
+			tag = "v1"
+		}
+		meta["migrations"] = map[string]any{
+			"new_tag": tag,
+			"steps":   []map[string]any{{"new_sqlite_classes": p.NewSqliteClasses}},
+		}
+	}
 	mb, err := json.Marshal(meta)
 	if err != nil {
 		return err
@@ -103,11 +132,28 @@ func (workersScript) read(ctx context.Context, c *client, _ targetConfig, id str
 	}
 	var st struct {
 		CompatibilityDate string `json:"compatibility_date"`
+		Bindings          []struct {
+			Type        string `json:"type"`
+			Name        string `json:"name"`
+			ClassName   string `json:"class_name"`
+			NamespaceID string `json:"namespace_id"`
+		} `json:"bindings"`
 	}
 	if err := json.Unmarshal(res, &st); err != nil {
 		return nil, err
 	}
-	return json.Marshal(workerProps{AccountID: acct, Name: name, Content: content, CompatibilityDate: st.CompatibilityDate})
+	out := workerProps{AccountID: acct, Name: name, Content: content, CompatibilityDate: st.CompatibilityDate}
+	for _, b := range st.Bindings {
+		if b.Type != "durable_object_namespace" {
+			continue
+		}
+		out.DurableObjects = append(out.DurableObjects, doBinding{Name: b.Name, ClassName: b.ClassName})
+		if out.DurableObjectNamespaceIDs == nil {
+			out.DurableObjectNamespaceIDs = map[string]string{}
+		}
+		out.DurableObjectNamespaceIDs[b.Name] = b.NamespaceID
+	}
+	return json.Marshal(out)
 }
 
 func (ws workersScript) update(ctx context.Context, c *client, tc targetConfig, id string, desired json.RawMessage) (json.RawMessage, error) {

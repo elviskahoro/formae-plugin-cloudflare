@@ -150,6 +150,66 @@ class WorkersScript extends formae.Resource {
     /// Workers runtime compatibility date (YYYY-MM-DD).
     @formae.FieldHint {}
     compatibilityDate: String = "2025-01-01"
+
+    /// Durable Object bindings (binding name and exported class).
+    @formae.FieldHint {}
+    durableObjects: Listing<DurableObjectBinding>?
+
+    /// Migration tag applied when `newSqliteClasses` is set. Migrations are sent on create only.
+    @formae.FieldHint { createOnly = true }
+    migrationTag: String?
+
+    /// SQLite-backed Durable Object classes to create (required for Containers).
+    @formae.FieldHint { createOnly = true }
+    newSqliteClasses: Listing<String>?
+
+    /// Output only: binding name to Durable Object namespace id. Feed it to a ContainersApplication.
+    @formae.FieldHint {}
+    durableObjectNamespaceIds: Mapping<String, String>?
+}
+
+class DurableObjectBinding {
+    name: String
+    className: String
+}
+
+// =============================================================================
+// NET::Containers::Application
+// =============================================================================
+
+/// A Containers application linked to a Durable Object namespace. Native id: {accountId}/{applicationId}.
+/// The image must already be in Cloudflare's registry (`wrangler containers push`).
+@formae.ResourceHint {
+    type = "NET::Containers::Application"
+    identifier = "$.name"
+    discoverable = true
+}
+class ContainersApplication extends formae.Resource {
+    fixed hidden type: String = "NET::Containers::Application"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Application name. Changing it replaces the application.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Registry image, e.g. registry.cloudflare.com/<account>/<name>@sha256:... (digests avoid drift). Changing it rolls out.
+    @formae.FieldHint {}
+    image: String
+
+    /// lite, basic, standard-1 .. standard-4. Changing it rolls out.
+    @formae.FieldHint {}
+    instanceType: String = "standard-1"
+
+    /// Maximum number of instances.
+    @formae.FieldHint {}
+    maxInstances: Int = 1
+
+    /// Durable Object namespace id owning the container (see WorkersScript.durableObjectNamespaceIds).
+    @formae.FieldHint { createOnly = true }
+    durableObjectNamespaceId: String
 }
 
 // =============================================================================

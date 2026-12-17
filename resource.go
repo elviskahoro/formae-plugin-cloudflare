@@ -22,6 +22,7 @@ const (
 	typeR2        = "NET::R2::Bucket"
 	typeD1        = "NET::D1::Database"
 	typeWAF       = "NET::WAF::CustomRuleset"
+	typeContainer = "NET::Containers::Application"
 )
 
 // provisioner is the per-resource-type contract.
@@ -41,6 +42,7 @@ var provisioners = map[string]provisioner{
 	typeR2:        r2Bucket{},
 	typeD1:        d1Database{},
 	typeWAF:       wafRuleset{},
+	typeContainer: containersApplication{},
 }
 
 func splitID(id string) (string, string, error) {
