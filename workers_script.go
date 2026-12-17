@@ -32,11 +32,13 @@ type workerProps struct {
 	CompatibilityDate string `json:"compatibilityDate,omitempty"`
 	// DurableObjects binds Durable Object classes exported by the script.
 	DurableObjects []doBinding `json:"durableObjects,omitempty"`
+	// ContainerClasses marks Durable Object classes as container-backed (required by Containers applications).
+	ContainerClasses []string `json:"containerClasses,omitempty"`
 	// MigrationTag and NewSqliteClasses create SQLite-backed DO classes on first upload.
 	MigrationTag     string   `json:"migrationTag,omitempty"`
 	NewSqliteClasses []string `json:"newSqliteClasses,omitempty"`
-	// DurableObjectNamespaceIDs (output only) maps binding name to namespace id.
-	DurableObjectNamespaceIDs map[string]string `json:"durableObjectNamespaceIds,omitempty"`
+	// DurableObjectNamespaceID (output only) is the namespace id of the first Durable Object binding.
+	DurableObjectNamespaceID string `json:"durableObjectNamespaceId,omitempty"`
 }
 
 type doBinding struct {
@@ -57,6 +59,13 @@ func (workersScript) upload(ctx context.Context, c *client, acct string, p worke
 			bs = append(bs, map[string]string{"type": "durable_object_namespace", "name": b.Name, "class_name": b.ClassName})
 		}
 		meta["bindings"] = bs
+	}
+	if len(p.ContainerClasses) > 0 {
+		cs := []map[string]string{}
+		for _, cn := range p.ContainerClasses {
+			cs = append(cs, map[string]string{"class_name": cn})
+		}
+		meta["containers"] = cs
 	}
 	if len(p.NewSqliteClasses) > 0 {
 		tag := p.MigrationTag
@@ -148,10 +157,9 @@ func (workersScript) read(ctx context.Context, c *client, _ targetConfig, id str
 			continue
 		}
 		out.DurableObjects = append(out.DurableObjects, doBinding{Name: b.Name, ClassName: b.ClassName})
-		if out.DurableObjectNamespaceIDs == nil {
-			out.DurableObjectNamespaceIDs = map[string]string{}
+		if out.DurableObjectNamespaceID == "" {
+			out.DurableObjectNamespaceID = b.NamespaceID
 		}
-		out.DurableObjectNamespaceIDs[b.Name] = b.NamespaceID
 	}
 	return json.Marshal(out)
 }

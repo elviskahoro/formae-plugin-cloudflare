@@ -13,7 +13,7 @@ resources. Namespace: `NET`. Licensed under Apache-2.0.
 | `NET::DNS::Record` | DNS record in a zone (the record type field is `recordType`) | `{zoneId}/{recordId}` |
 | `NET::KV::Namespace` | Workers KV namespace | `{accountId}/{namespaceId}` |
 | `NET::DNS::Zone` | Zone (domain). Delete is refused unless `CLOUDFLARE_ALLOW_ZONE_DELETE=true` | `{accountId}/{zoneId}` |
-| `NET::Workers::Script` | Workers script (single ES module; optional Durable Object bindings and SQLite migrations on create, output `durableObjectNamespaceIds`) | `{accountId}/{name}` |
+| `NET::Workers::Script` | Workers script (single ES module; optional Durable Object bindings and SQLite migrations on create, output `durableObjectNamespaceId`) | `{accountId}/{name}` |
 | `NET::R2::Bucket` | R2 bucket (storage class updatable; delete fails if not empty) | `{accountId}/{name}` |
 | `NET::D1::Database` | D1 database (read replication updatable) | `{accountId}/{databaseUuid}` |
 | `NET::Containers::Application` | Containers application linked to a Durable Object namespace. Image must already be in Cloudflare's registry (`wrangler containers push`); changing `image`/`instanceType` triggers a rolling rollout | `{accountId}/{applicationId}` |

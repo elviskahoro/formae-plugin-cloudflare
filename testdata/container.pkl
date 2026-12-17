@@ -33,6 +33,7 @@ forma {
     content = "export class Box { constructor(s, e) {} fetch() { return new Response(\"ok\"); } } export default { fetch() { return new Response(\"v1\"); } };"
     durableObjects = new Listing { new cloudflare.DurableObjectBinding { name = "BOX"; className = "Box" } }
     newSqliteClasses = new Listing { "Box" }
+    containerClasses = new Listing { "Box" }
   }
   worker
 
@@ -41,6 +42,6 @@ forma {
     accountId = envAccountId
     name = "formae-test-\(testRunID)"
     image = envImage
-    durableObjectNamespaceId = worker.res.durableObjectNamespaceIds["BOX"]
+    durableObjectNamespaceId = worker.res.durableObjectNamespaceId
   }
 }

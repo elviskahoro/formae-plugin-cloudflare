@@ -163,9 +163,28 @@ class WorkersScript extends formae.Resource {
     @formae.FieldHint { createOnly = true }
     newSqliteClasses: Listing<String>?
 
-    /// Output only: binding name to Durable Object namespace id. Feed it to a ContainersApplication.
+    /// Durable Object classes backed by a container. Required before a ContainersApplication can use the namespace.
+    @formae.FieldHint { createOnly = true }
+    containerClasses: Listing<String>?
+
+    /// Output only: namespace id of the first Durable Object binding. Use `worker.res.durableObjectNamespaceId`.
     @formae.FieldHint {}
-    durableObjectNamespaceIds: Mapping<String, String>?
+    durableObjectNamespaceId: String?
+
+    local parent = this
+
+    hidden res: WorkersScriptResolvable = new {
+        label = parent.label
+        stack = parent.stack?.label
+    }
+}
+
+open class WorkersScriptResolvable extends formae.Resolvable {
+    hidden type = "NET::Workers::Script"
+
+    hidden durableObjectNamespaceId: WorkersScriptResolvable = (this) {
+        property = "durableObjectNamespaceId"
+    }
 }
 
 class DurableObjectBinding {
@@ -209,7 +228,7 @@ class ContainersApplication extends formae.Resource {
 
     /// Durable Object namespace id owning the container (see WorkersScript.durableObjectNamespaceIds).
     @formae.FieldHint { createOnly = true }
-    durableObjectNamespaceId: String
+    durableObjectNamespaceId: String|formae.Resolvable
 }
 
 // =============================================================================
