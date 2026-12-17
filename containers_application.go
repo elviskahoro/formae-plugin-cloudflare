@@ -117,6 +117,8 @@ func (ca containersApplication) create(ctx context.Context, c *client, tc target
 		"max_instances":    p.MaxInstances,
 		"configuration":    map[string]any{"image": p.Image, "instance_type": p.InstanceType},
 		"durable_objects":  map[string]any{"namespace_id": p.DurableObjectNamespaceID},
+		// Same placement tiers wrangler sets; without them instances stay in "scheduling".
+		"constraints": map[string]any{"tiers": []int{1, 2}},
 	}
 	res, _, err := c.do(ctx, http.MethodPost, "/accounts/"+p.AccountID+"/containers/applications", nil, body)
 	if err != nil {
