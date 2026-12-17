@@ -32,6 +32,8 @@ type workerProps struct {
 	CompatibilityDate string `json:"compatibilityDate,omitempty"`
 	// DurableObjects binds Durable Object classes exported by the script.
 	DurableObjects []doBinding `json:"durableObjects,omitempty"`
+	// WorkersDev toggles the script's workers.dev route. Defaults to enabled when unset.
+	WorkersDev *bool `json:"workersDev,omitempty"`
 	// ContainerClasses marks Durable Object classes as container-backed (required by Containers applications).
 	ContainerClasses []string `json:"containerClasses,omitempty"`
 	// MigrationTag and NewSqliteClasses create SQLite-backed DO classes on first upload.
@@ -100,6 +102,14 @@ func (workersScript) upload(ctx context.Context, c *client, acct string, p worke
 	return err
 }
 
+// setWorkersDev enables (default) or disables the script's workers.dev route.
+func (workersScript) setWorkersDev(ctx context.Context, c *client, acct, name string, want *bool) error {
+	enabled := want == nil || *want
+	_, _, err := c.do(ctx, http.MethodPost, "/accounts/"+acct+"/workers/scripts/"+name+"/subdomain", nil,
+		map[string]any{"enabled": enabled, "previews_enabled": false})
+	return err
+}
+
 func (ws workersScript) create(ctx context.Context, c *client, tc targetConfig, props json.RawMessage) (string, json.RawMessage, error) {
 	var p workerProps
 	if err := json.Unmarshal(props, &p); err != nil {
@@ -115,6 +125,9 @@ func (ws workersScript) create(ctx context.Context, c *client, tc targetConfig, 
 		return "", nil, fmt.Errorf("name is required")
 	}
 	if err := ws.upload(ctx, c, p.AccountID, p); err != nil {
+		return "", nil, err
+	}
+	if err := ws.setWorkersDev(ctx, c, p.AccountID, p.Name, p.WorkersDev); err != nil {
 		return "", nil, err
 	}
 	id := p.AccountID + "/" + p.Name
@@ -152,6 +165,14 @@ func (workersScript) read(ctx context.Context, c *client, _ targetConfig, id str
 		return nil, err
 	}
 	out := workerProps{AccountID: acct, Name: name, Content: content, CompatibilityDate: st.CompatibilityDate}
+	if sub, _, err := c.do(ctx, http.MethodGet, "/accounts/"+acct+"/workers/scripts/"+name+"/subdomain", nil, nil); err == nil {
+		var sd struct {
+			Enabled bool `json:"enabled"`
+		}
+		if json.Unmarshal(sub, &sd) == nil {
+			out.WorkersDev = &sd.Enabled
+		}
+	}
 	for _, b := range st.Bindings {
 		if b.Type != "durable_object_namespace" {
 			continue
@@ -175,6 +196,9 @@ func (ws workersScript) update(ctx context.Context, c *client, tc targetConfig, 
 	}
 	p.Name = name
 	if err := ws.upload(ctx, c, acct, p); err != nil {
+		return nil, err
+	}
+	if err := ws.setWorkersDev(ctx, c, acct, name, p.WorkersDev); err != nil {
 		return nil, err
 	}
 	return ws.read(ctx, c, tc, id)

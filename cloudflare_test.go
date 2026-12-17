@@ -371,6 +371,10 @@ func TestWorkersScriptLifecycle(t *testing.T) {
 		if i := strings.Index(rest, "/"); i >= 0 {
 			name, sub = rest[:i], rest[i+1:]
 		}
+		if sub == "subdomain" && r.Method == http.MethodPost {
+			reply(w, 200, map[string]bool{"enabled": true})
+			return
+		}
 		if r.Method == http.MethodPut {
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
 				reply(w, 400, nil)
@@ -398,6 +402,8 @@ func TestWorkersScriptLifecycle(t *testing.T) {
 			reply(w, 200, nil)
 		case sub == "content/v2":
 			_, _ = w.Write([]byte(src))
+		case sub == "subdomain":
+			reply(w, 200, map[string]bool{"enabled": true})
 		case sub == "settings":
 			reply(w, 200, map[string]string{"compatibility_date": "2025-01-01"})
 		default:

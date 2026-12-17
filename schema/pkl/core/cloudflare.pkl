@@ -151,6 +151,10 @@ class WorkersScript extends formae.Resource {
     @formae.FieldHint {}
     compatibilityDate: String = "2025-01-01"
 
+    /// Serve the script on its workers.dev subdomain.
+    @formae.FieldHint {}
+    workersDev: Boolean = true
+
     /// Durable Object bindings (binding name and exported class).
     @formae.FieldHint {}
     durableObjects: Listing<DurableObjectBinding>?
