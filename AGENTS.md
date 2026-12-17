@@ -18,7 +18,7 @@ Namespace: `NET` (resource types look like `NET::<Module>::<Resource>`).
 - `export PATH=/opt/pel/bin:$PATH` (formae CLI)
 - `make build`, `make verify-schema`, `go test ./...`, `make conformance-test` (needs real credentials)
 - `formae eval examples/basic/main.pkl`
-- `formae apply --mode reconcile --watch examples/basic/main.pkl`
+- `formae apply --mode reconcile --yes examples/basic/main.pkl`
 
 ## Rules
 - Never commit credentials. Tests read `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment.

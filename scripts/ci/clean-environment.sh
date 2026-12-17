@@ -29,6 +29,12 @@ del() { echo "clean-environment.sh: deleting $2"; curl -s -X DELETE -H "$H" "$1"
 ids "$A/workers/scripts" "[s['id'] for s in d['result'] if s['id'].startswith('$PREFIX')]" |
   while read -r n; do del "$A/workers/scripts/$n" "worker $n"; done
 
+ids "$A/containers/applications" "[x['id'] for x in d['result'] if x['name'].startswith('$PREFIX')]" |
+  while read -r u; do del "$A/containers/applications/$u" "container application $u"; done
+
+ids "$A/workers/scripts" "[s['id'] for s in d['result'] if s['id'].startswith('$PREFIX')]" |
+  while read -r n; do del "$A/workers/scripts/$n" "worker $n"; done
+
 ids "$A/r2/buckets?per_page=1000" "[b['name'] for b in d['result']['buckets'] if b['name'].startswith('$PREFIX')]" |
   while read -r n; do del "$A/r2/buckets/$n" "r2 bucket $n"; done
 

@@ -150,6 +150,89 @@ class WorkersScript extends formae.Resource {
     /// Workers runtime compatibility date (YYYY-MM-DD).
     @formae.FieldHint {}
     compatibilityDate: String = "2025-01-01"
+
+    /// Serve the script on its workers.dev subdomain.
+    @formae.FieldHint {}
+    workersDev: Boolean = true
+
+    /// Durable Object bindings (binding name and exported class).
+    @formae.FieldHint {}
+    durableObjects: Listing<DurableObjectBinding>?
+
+    /// Migration tag applied when `newSqliteClasses` is set. Migrations are sent on create only.
+    @formae.FieldHint { createOnly = true }
+    migrationTag: String?
+
+    /// SQLite-backed Durable Object classes to create (required for Containers).
+    @formae.FieldHint { createOnly = true }
+    newSqliteClasses: Listing<String>?
+
+    /// Durable Object classes backed by a container. Required before a ContainersApplication can use the namespace.
+    @formae.FieldHint { createOnly = true }
+    containerClasses: Listing<String>?
+
+    /// Output only: namespace id of the first Durable Object binding. Use `worker.res.durableObjectNamespaceId`.
+    @formae.FieldHint {}
+    durableObjectNamespaceId: String?
+
+    local parent = this
+
+    hidden res: WorkersScriptResolvable = new {
+        label = parent.label
+        stack = parent.stack?.label
+    }
+}
+
+open class WorkersScriptResolvable extends formae.Resolvable {
+    hidden type = "NET::Workers::Script"
+
+    hidden durableObjectNamespaceId: WorkersScriptResolvable = (this) {
+        property = "durableObjectNamespaceId"
+    }
+}
+
+class DurableObjectBinding {
+    name: String
+    className: String
+}
+
+// =============================================================================
+// NET::Containers::Application
+// =============================================================================
+
+/// A Containers application linked to a Durable Object namespace. Native id: {accountId}/{applicationId}.
+/// The image must already be in Cloudflare's registry (`wrangler containers push`).
+@formae.ResourceHint {
+    type = "NET::Containers::Application"
+    identifier = "$.name"
+    discoverable = true
+}
+class ContainersApplication extends formae.Resource {
+    fixed hidden type: String = "NET::Containers::Application"
+
+    /// Account id. Falls back to the target's accountId when omitted.
+    @formae.FieldHint { createOnly = true }
+    accountId: String?
+
+    /// Application name. Changing it replaces the application.
+    @formae.FieldHint { createOnly = true }
+    name: String
+
+    /// Registry image, e.g. registry.cloudflare.com/<account>/<name>@sha256:... (digests avoid drift). Changing it rolls out.
+    @formae.FieldHint {}
+    image: String
+
+    /// lite, basic, standard-1 .. standard-4. Changing it rolls out.
+    @formae.FieldHint {}
+    instanceType: String = "standard-1"
+
+    /// Maximum number of instances.
+    @formae.FieldHint {}
+    maxInstances: Int = 1
+
+    /// Durable Object namespace id owning the container (see WorkersScript.durableObjectNamespaceIds).
+    @formae.FieldHint { createOnly = true }
+    durableObjectNamespaceId: String|formae.Resolvable
 }
 
 // =============================================================================
