@@ -65,7 +65,7 @@ new formae.Target {
 
 ```bash
 formae eval examples/basic/main.pkl
-formae apply --mode reconcile --watch examples/basic/main.pkl
+formae apply --mode reconcile --yes examples/basic/main.pkl
 ```
 
 ## Development

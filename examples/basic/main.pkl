@@ -1,7 +1,7 @@
 /*
  * Basic Example: a proxied A record and a KV namespace.
  * export CLOUDFLARE_API_TOKEN=...   (never put the token in a forma)
- * formae apply --mode reconcile --watch examples/basic/main.pkl
+ * formae apply --mode reconcile --yes examples/basic/main.pkl
  */
 amends "@formae/forma.pkl"
 
